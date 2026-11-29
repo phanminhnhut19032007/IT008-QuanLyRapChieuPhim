@@ -19,23 +19,6 @@ namespace QuanLyRapChieuPhim.GUI
             BatDoubleBuffer(pnlTop);
             BatDoubleBuffer(pnlDanhSach);
             BatDoubleBuffer(pnlChiTiet);
-            cboTrangThai.SelectedIndex = 0;
-            GanSuKien();
-        }
-
-        private void GanSuKien()
-        {
-            Paint += frmKhachHang_Paint;
-            Load += frmKhachHang_Load;
-            pnlTop.Paint += pnlTop_Paint;
-            pnlDanhSach.Paint += pnlCard_Paint;
-            pnlChiTiet.Paint += pnlCard_Paint;
-            txtTimKiemSDT.TextChanged += txtTimKiemSDT_TextChanged;
-            cboTrangThai.SelectedIndexChanged += cboTrangThai_SelectedIndexChanged;
-            btnLamMoi.Click += btnLamMoi_Click;
-            dgvKhachHang.CellClick += dgvKhachHang_CellClick;
-            btnCapNhatDiem.Click += btnCapNhatDiem_Click;
-            btnKhoaMoTK.Click += btnKhoaMoTK_Click;
         }
 
         private void BatDoubleBuffer(Control control)
@@ -143,5 +126,7 @@ namespace QuanLyRapChieuPhim.GUI
         private void btnKhoaMoTK_Click(object sender, EventArgs e)
         {
         }
+
+
     }
 }

@@ -33,13 +33,6 @@
             tableLayoutPanel1 = new TableLayoutPanel();
             panel1 = new Panel();
             dataGridView1 = new DataGridView();
-            MaVe = new DataGridViewTextBoxColumn();
-            SoGhe = new DataGridViewTextBoxColumn();
-            TenPhim = new DataGridViewTextBoxColumn();
-            NgayMuaVe = new DataGridViewTextBoxColumn();
-            ThoiGianChieu = new DataGridViewTextBoxColumn();
-            GiaVe = new DataGridViewTextBoxColumn();
-            TrangThai = new DataGridViewTextBoxColumn();
             panel6 = new Panel();
             button2 = new Button();
             textBox7 = new TextBox();
@@ -76,6 +69,13 @@
             linkLabel1 = new LinkLabel();
             label1 = new Label();
             pictureBox1 = new PictureBox();
+            MaVe = new DataGridViewTextBoxColumn();
+            SoGhe = new DataGridViewTextBoxColumn();
+            TenPhim = new DataGridViewTextBoxColumn();
+            NgayMuaVe = new DataGridViewTextBoxColumn();
+            ThoiGianChieu = new DataGridViewTextBoxColumn();
+            GiaVe = new DataGridViewTextBoxColumn();
+            TrangThai = new DataGridViewTextBoxColumn();
             tableLayoutPanel1.SuspendLayout();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
@@ -151,62 +151,6 @@
             dataGridView1.Size = new Size(810, 335);
             dataGridView1.TabIndex = 4;
             dataGridView1.Visible = false;
-            // 
-            // MaVe
-            // 
-            MaVe.DataPropertyName = "MaVe";
-            MaVe.HeaderText = "Mã Vé";
-            MaVe.MinimumWidth = 6;
-            MaVe.Name = "MaVe";
-            MaVe.ReadOnly = true;
-            // 
-            // SoGhe
-            // 
-            SoGhe.DataPropertyName = "SoGhe";
-            SoGhe.HeaderText = "Số Ghế";
-            SoGhe.MinimumWidth = 6;
-            SoGhe.Name = "SoGhe";
-            SoGhe.ReadOnly = true;
-            // 
-            // TenPhim
-            // 
-            TenPhim.DataPropertyName = "Tên Phim";
-            TenPhim.HeaderText = "Tên Phim";
-            TenPhim.MinimumWidth = 6;
-            TenPhim.Name = "TenPhim";
-            TenPhim.ReadOnly = true;
-            // 
-            // NgayMuaVe
-            // 
-            NgayMuaVe.DataPropertyName = "NgayMuaVe";
-            NgayMuaVe.HeaderText = "Ngày Mua Vé";
-            NgayMuaVe.MinimumWidth = 6;
-            NgayMuaVe.Name = "NgayMuaVe";
-            NgayMuaVe.ReadOnly = true;
-            // 
-            // ThoiGianChieu
-            // 
-            ThoiGianChieu.DataPropertyName = "ThoiGianChieu";
-            ThoiGianChieu.HeaderText = "Thời Gian Chiếu";
-            ThoiGianChieu.MinimumWidth = 6;
-            ThoiGianChieu.Name = "ThoiGianChieu";
-            ThoiGianChieu.ReadOnly = true;
-            // 
-            // GiaVe
-            // 
-            GiaVe.DataPropertyName = "GiaVe";
-            GiaVe.HeaderText = "Giá Vé";
-            GiaVe.MinimumWidth = 6;
-            GiaVe.Name = "GiaVe";
-            GiaVe.ReadOnly = true;
-            // 
-            // TrangThai
-            // 
-            TrangThai.DataPropertyName = "TrangThai";
-            TrangThai.HeaderText = "Trạng Thái";
-            TrangThai.MinimumWidth = 6;
-            TrangThai.Name = "TrangThai";
-            TrangThai.ReadOnly = true;
             // 
             // panel6
             // 
@@ -579,6 +523,62 @@
             pictureBox1.Size = new Size(45, 45);
             pictureBox1.TabIndex = 0;
             pictureBox1.TabStop = false;
+            // 
+            // MaVe
+            // 
+            MaVe.DataPropertyName = "MaVe";
+            MaVe.HeaderText = "Mã Vé";
+            MaVe.MinimumWidth = 6;
+            MaVe.Name = "MaVe";
+            MaVe.ReadOnly = true;
+            // 
+            // SoGhe
+            // 
+            SoGhe.DataPropertyName = "SoGhe";
+            SoGhe.HeaderText = "Số Ghế";
+            SoGhe.MinimumWidth = 6;
+            SoGhe.Name = "SoGhe";
+            SoGhe.ReadOnly = true;
+            // 
+            // TenPhim
+            // 
+            TenPhim.DataPropertyName = "TenPhim";
+            TenPhim.HeaderText = "Tên Phim";
+            TenPhim.MinimumWidth = 6;
+            TenPhim.Name = "TenPhim";
+            TenPhim.ReadOnly = true;
+            // 
+            // NgayMuaVe
+            // 
+            NgayMuaVe.DataPropertyName = "NgayMuaVe";
+            NgayMuaVe.HeaderText = "Ngày Mua Vé";
+            NgayMuaVe.MinimumWidth = 6;
+            NgayMuaVe.Name = "NgayMuaVe";
+            NgayMuaVe.ReadOnly = true;
+            // 
+            // ThoiGianChieu
+            // 
+            ThoiGianChieu.DataPropertyName = "ThoiGianChieu";
+            ThoiGianChieu.HeaderText = "Thời Gian Chiếu";
+            ThoiGianChieu.MinimumWidth = 6;
+            ThoiGianChieu.Name = "ThoiGianChieu";
+            ThoiGianChieu.ReadOnly = true;
+            // 
+            // GiaVe
+            // 
+            GiaVe.DataPropertyName = "GiaVe";
+            GiaVe.HeaderText = "Giá Vé";
+            GiaVe.MinimumWidth = 6;
+            GiaVe.Name = "GiaVe";
+            GiaVe.ReadOnly = true;
+            // 
+            // TrangThai
+            // 
+            TrangThai.DataPropertyName = "TrangThai";
+            TrangThai.HeaderText = "Trạng Thái";
+            TrangThai.MinimumWidth = 6;
+            TrangThai.Name = "TrangThai";
+            TrangThai.ReadOnly = true;
             // 
             // frmLichSuVe
             // 
