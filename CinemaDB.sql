@@ -133,5 +133,64 @@ INSERT INTO KhachHang (HoTen, SoDienThoai, Email, DiemTichLuy, TenDangNhap) VALU
 (N'Nguyễn Văn Khách', '0901234567', 'khach1@gmail.com', 100, 'khachhang1');
 GO
 
-select *
-from taikhoan
+
+GO
+
+-- 13. Trigger chống trùng lịch chiếu
+-- Đảm bảo có ít nhất 15 phút dọn phòng
+
+CREATE OR ALTER TRIGGER dbo.trg_ChongTrungLichChieu
+ON dbo.LichChieu
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        JOIN dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
+            ON i.MaPhong = lc.MaPhong
+            AND i.MaLichChieu <> lc.MaLichChieu
+        WHERE
+            i.ThoiGianBatDau < DATEADD(MINUTE, 15, lc.ThoiGianKetThuc)
+            AND lc.ThoiGianBatDau < DATEADD(MINUTE, 15, i.ThoiGianKetThuc)
+    )
+  BEGIN
+    ;THROW 50001,
+        N'Lịch chiếu bị trùng hoặc không đủ thời gian dọn phòng!', 1;
+END
+END
+GO
+
+
+-- 14. Stored Procedure kiểm tra trùng lịch chiếu
+
+CREATE OR ALTER PROCEDURE dbo.usp_KiemTraTrungLichChieu
+    @MaPhong INT,
+    @ThoiGianBatDau DATETIME,
+    @ThoiGianKetThuc DATETIME,
+    @MaLichChieu INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @ThoiGianKetThuc <= @ThoiGianBatDau
+        THROW 50002, N'Thời gian chiếu không hợp lệ!', 1;
+
+    IF EXISTS (
+        SELECT 1
+        FROM dbo.LichChieu
+        WHERE MaPhong = @MaPhong
+            AND (
+                @MaLichChieu IS NULL
+                OR MaLichChieu <> @MaLichChieu
+            )
+            AND @ThoiGianBatDau < DATEADD(MINUTE, 15, ThoiGianKetThuc)
+            AND ThoiGianBatDau < DATEADD(MINUTE, 15, @ThoiGianKetThuc)
+    )
+        SELECT CAST(1 AS BIT) AS BiTrung;
+    ELSE
+        SELECT CAST(0 AS BIT) AS BiTrung;
+END;
+GO
