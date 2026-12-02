@@ -12,7 +12,8 @@ CREATE TABLE TaiKhoan (
     TrangThai BIT NOT NULL DEFAULT 1 -- 1: Hoạt động, 0: Khóa
 );
 
--- 2. Bảng Khách hàng 
+
+-- 2. Bảng Khách hàng
 CREATE TABLE KhachHang (
     MaKH INT IDENTITY(1,1) PRIMARY KEY,
     HoTen NVARCHAR(100) NOT NULL,
@@ -20,10 +21,11 @@ CREATE TABLE KhachHang (
     SoDienThoai VARCHAR(15) NOT NULL UNIQUE,
     Email VARCHAR(100),
     DiemTichLuy INT NOT NULL DEFAULT 0 CHECK (DiemTichLuy >= 0),
-    TenDangNhap VARCHAR(50) UNIQUE FOREIGN KEY REFERENCES TaiKhoan(TenDangNhap) ON DELETE CASCADE
+    TrangThai BIT NOT NULL DEFAULT 1,
+    TenDangNhap VARCHAR(50) UNIQUE FOREIGN KEY
+        REFERENCES TaiKhoan(TenDangNhap) ON DELETE CASCADE
 );
-ALTER TABLE KhachHang 
-ADD TrangThai BIT NOT NULL DEFAULT 1; -- 1: Hoạt động, 0: Đã xóa
+
 
 
 -- 3. Bảng Thể loại phim

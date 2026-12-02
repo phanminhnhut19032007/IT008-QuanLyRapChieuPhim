@@ -61,7 +61,7 @@
             pblDangNhap.ForeColor = SystemColors.ActiveCaption;
             pblDangNhap.Location = new Point(0, 0);
             pblDangNhap.Name = "pblDangNhap";
-            pblDangNhap.Size = new Size(478, 533);
+            pblDangNhap.Size = new Size(478, 592);
             pblDangNhap.TabIndex = 0;
             // 
             // btnDangNhap
@@ -173,7 +173,7 @@
             AutoScaleMode = AutoScaleMode.Font;
             BackgroundImage = (Image)resources.GetObject("$this.BackgroundImage");
             BackgroundImageLayout = ImageLayout.Stretch;
-            ClientSize = new Size(999, 533);
+            ClientSize = new Size(1053, 592);
             Controls.Add(pblDangNhap);
             FormBorderStyle = FormBorderStyle.Fixed3D;
             Icon = (Icon)resources.GetObject("$this.Icon");

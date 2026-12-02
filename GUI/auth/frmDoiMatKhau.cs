@@ -61,5 +61,16 @@ namespace QuanLyRapChieuPhim.GUI.auth
         {
             this.Close(); // Đóng form đổi mật khẩu và trở về form đăng nhập
         }
+
+       
+            private void btnXacNhan_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show(
+                "Tính năng đang được phát triển.\nVui lòng quay lại sau!",
+                "Thông báo",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        
+    }
     }
 }

@@ -17,6 +17,14 @@ namespace QuanLyRapChieuPhim.GUI
             // Gán phím Enter cho nút Đăng nhập và ESC cho nút Hủy/Thoát
             this.AcceptButton = btnDangNhap;
             this.CancelButton = btnHuy;
+            this.FormBorderStyle = FormBorderStyle.FixedSingle;
+            this.MaximizeBox = false;
+            this.MinimizeBox = true;
+            this.StartPosition = FormStartPosition.CenterScreen;
+            this.WindowState = FormWindowState.Normal;
+
+            this.AcceptButton = btnDangNhap;
+            this.CancelButton = btnHuy;
         }
 
         private void KhoiTaoGiaoDienDangNhap()
