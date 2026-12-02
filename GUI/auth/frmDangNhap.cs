@@ -95,19 +95,9 @@ namespace QuanLyRapChieuPhim.GUI
                     return;
                 }
 
-                // Kiểm tra khớp RadioButton
-                string vaiTroChon = rdbtn2.Checked ? "Admin" : "KhachHang";
-                if (!string.Equals(Session.Quyen, vaiTroChon, StringComparison.OrdinalIgnoreCase))
-                {
-                    string tenQuyen = Session.Quyen == "Admin" ? "Quản lý" : "Khách hàng";
-                    MessageBox.Show($"Tài khoản này có vai trò là '{tenQuyen}'.\nVui lòng tích đúng vai trò trước khi đăng nhập!",
-                                    "Sai phân quyền", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
 
                 // Đăng nhập thành công -> Điều hướng
-                MessageBox.Show($"Đăng nhập thành công!\nXin chào: {Session.TenDangNhap})",
-                                "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Đăng nhập thành công!\n", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 this.Hide();
 

@@ -41,10 +41,12 @@
             lb7 = new Label();
             tbNhapLaiMatKhau = new TextBox();
             pnlDangKy = new Panel();
+            label2 = new Label();
+            dtpNgaySinh = new DateTimePicker();
+            tbEmail = new TextBox();
+            label1 = new Label();
             btnQuayLai = new Button();
             btnDangKy = new Button();
-            label1 = new Label();
-            tbEmail = new TextBox();
             pnlDangKy.SuspendLayout();
             SuspendLayout();
             // 
@@ -52,7 +54,7 @@
             // 
             tbHoTen.Location = new Point(50, 95);
             tbHoTen.Name = "tbHoTen";
-            tbHoTen.Size = new Size(394, 27);
+            tbHoTen.Size = new Size(226, 27);
             tbHoTen.TabIndex = 2;
             // 
             // lb1
@@ -79,7 +81,7 @@
             // lb3
             // 
             lb3.AutoSize = true;
-            lb3.Location = new Point(50, 135);
+            lb3.Location = new Point(331, 72);
             lb3.Name = "lb3";
             lb3.Size = new Size(101, 20);
             lb3.TabIndex = 5;
@@ -87,15 +89,15 @@
             // 
             // tbSoDienThoai
             // 
-            tbSoDienThoai.Location = new Point(50, 158);
+            tbSoDienThoai.Location = new Point(299, 95);
             tbSoDienThoai.Name = "tbSoDienThoai";
-            tbSoDienThoai.Size = new Size(394, 27);
+            tbSoDienThoai.Size = new Size(226, 27);
             tbSoDienThoai.TabIndex = 4;
             // 
             // lb5
             // 
             lb5.AutoSize = true;
-            lb5.Location = new Point(50, 257);
+            lb5.Location = new Point(50, 255);
             lb5.Name = "lb5";
             lb5.Size = new Size(101, 20);
             lb5.TabIndex = 7;
@@ -103,15 +105,15 @@
             // 
             // tbTenTaiKhoan
             // 
-            tbTenTaiKhoan.Location = new Point(50, 280);
+            tbTenTaiKhoan.Location = new Point(50, 278);
             tbTenTaiKhoan.Name = "tbTenTaiKhoan";
-            tbTenTaiKhoan.Size = new Size(394, 27);
+            tbTenTaiKhoan.Size = new Size(475, 27);
             tbTenTaiKhoan.TabIndex = 6;
             // 
             // lb6
             // 
             lb6.AutoSize = true;
-            lb6.Location = new Point(50, 320);
+            lb6.Location = new Point(50, 318);
             lb6.Name = "lb6";
             lb6.Size = new Size(74, 20);
             lb6.TabIndex = 8;
@@ -119,15 +121,15 @@
             // 
             // tbMatKhau
             // 
-            tbMatKhau.Location = new Point(50, 343);
+            tbMatKhau.Location = new Point(50, 341);
             tbMatKhau.Name = "tbMatKhau";
-            tbMatKhau.Size = new Size(394, 27);
+            tbMatKhau.Size = new Size(475, 27);
             tbMatKhau.TabIndex = 9;
             // 
             // lb7
             // 
             lb7.AutoSize = true;
-            lb7.Location = new Point(50, 378);
+            lb7.Location = new Point(50, 371);
             lb7.Name = "lb7";
             lb7.Size = new Size(134, 20);
             lb7.TabIndex = 10;
@@ -135,14 +137,16 @@
             // 
             // tbNhapLaiMatKhau
             // 
-            tbNhapLaiMatKhau.Location = new Point(50, 401);
+            tbNhapLaiMatKhau.Location = new Point(50, 394);
             tbNhapLaiMatKhau.Name = "tbNhapLaiMatKhau";
-            tbNhapLaiMatKhau.Size = new Size(394, 27);
+            tbNhapLaiMatKhau.Size = new Size(475, 27);
             tbNhapLaiMatKhau.TabIndex = 11;
             // 
             // pnlDangKy
             // 
             pnlDangKy.BackgroundImageLayout = ImageLayout.Stretch;
+            pnlDangKy.Controls.Add(label2);
+            pnlDangKy.Controls.Add(dtpNgaySinh);
             pnlDangKy.Controls.Add(tbEmail);
             pnlDangKy.Controls.Add(label1);
             pnlDangKy.Controls.Add(btnQuayLai);
@@ -160,13 +164,49 @@
             pnlDangKy.Controls.Add(tbTenTaiKhoan);
             pnlDangKy.Location = new Point(43, 21);
             pnlDangKy.Name = "pnlDangKy";
-            pnlDangKy.Size = new Size(488, 504);
+            pnlDangKy.Size = new Size(568, 513);
             pnlDangKy.TabIndex = 12;
+            // 
+            // label2
+            // 
+            label2.AutoSize = true;
+            label2.Location = new Point(49, 146);
+            label2.Name = "label2";
+            label2.Size = new Size(74, 20);
+            label2.TabIndex = 17;
+            label2.Text = "Ngày sinh";
+            // 
+            // dtpNgaySinh
+            // 
+            dtpNgaySinh.Checked = false;
+            dtpNgaySinh.CustomFormat = "dd/MM/yyyy";
+            dtpNgaySinh.Format = DateTimePickerFormat.Custom;
+            dtpNgaySinh.Location = new Point(137, 141);
+            dtpNgaySinh.Name = "dtpNgaySinh";
+            dtpNgaySinh.ShowCheckBox = true;
+            dtpNgaySinh.Size = new Size(250, 27);
+            dtpNgaySinh.TabIndex = 2;
+            // 
+            // tbEmail
+            // 
+            tbEmail.Location = new Point(50, 216);
+            tbEmail.Name = "tbEmail";
+            tbEmail.Size = new Size(475, 27);
+            tbEmail.TabIndex = 15;
+            // 
+            // label1
+            // 
+            label1.AutoSize = true;
+            label1.Location = new Point(50, 193);
+            label1.Name = "label1";
+            label1.Size = new Size(46, 20);
+            label1.TabIndex = 14;
+            label1.Text = "Email";
             // 
             // btnQuayLai
             // 
             btnQuayLai.Font = new Font("Segoe UI", 10.8F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            btnQuayLai.Location = new Point(50, 450);
+            btnQuayLai.Location = new Point(79, 436);
             btnQuayLai.Name = "btnQuayLai";
             btnQuayLai.Size = new Size(199, 39);
             btnQuayLai.TabIndex = 13;
@@ -179,29 +219,13 @@
             btnDangKy.BackColor = Color.Brown;
             btnDangKy.Font = new Font("Segoe UI", 10.8F, FontStyle.Bold, GraphicsUnit.Point, 0);
             btnDangKy.ForeColor = SystemColors.ButtonFace;
-            btnDangKy.Location = new Point(255, 450);
+            btnDangKy.Location = new Point(284, 436);
             btnDangKy.Name = "btnDangKy";
             btnDangKy.Size = new Size(189, 39);
             btnDangKy.TabIndex = 12;
             btnDangKy.Text = "Đăng ký";
             btnDangKy.UseVisualStyleBackColor = false;
             btnDangKy.Click += btnDangKy_Click;
-            // 
-            // label1
-            // 
-            label1.AutoSize = true;
-            label1.Location = new Point(50, 195);
-            label1.Name = "label1";
-            label1.Size = new Size(46, 20);
-            label1.TabIndex = 14;
-            label1.Text = "Email";
-            // 
-            // tbEmail
-            // 
-            tbEmail.Location = new Point(50, 218);
-            tbEmail.Name = "tbEmail";
-            tbEmail.Size = new Size(394, 27);
-            tbEmail.TabIndex = 15;
             // 
             // frmDangKy
             // 
@@ -238,5 +262,7 @@
         private Button btnDangKy;
         private TextBox tbEmail;
         private Label label1;
+        private Label label2;
+        private DateTimePicker dtpNgaySinh;
     }
 }

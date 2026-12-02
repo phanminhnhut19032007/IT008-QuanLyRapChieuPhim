@@ -37,9 +37,6 @@
             llbTaoTaiKhoan = new LinkLabel();
             tb2 = new TextBox();
             tb1 = new TextBox();
-            rdbtn2 = new RadioButton();
-            rdbtn1 = new RadioButton();
-            lb3 = new Label();
             lb2 = new Label();
             lb1 = new Label();
             pblDangNhap.SuspendLayout();
@@ -58,9 +55,6 @@
             pblDangNhap.Controls.Add(llbTaoTaiKhoan);
             pblDangNhap.Controls.Add(tb2);
             pblDangNhap.Controls.Add(tb1);
-            pblDangNhap.Controls.Add(rdbtn2);
-            pblDangNhap.Controls.Add(rdbtn1);
-            pblDangNhap.Controls.Add(lb3);
             pblDangNhap.Controls.Add(lb2);
             pblDangNhap.Controls.Add(lb1);
             pblDangNhap.Dock = DockStyle.Left;
@@ -74,7 +68,7 @@
             // 
             btnDangNhap.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
             btnDangNhap.ForeColor = SystemColors.ActiveCaptionText;
-            btnDangNhap.Location = new Point(292, 432);
+            btnDangNhap.Location = new Point(292, 421);
             btnDangNhap.Name = "btnDangNhap";
             btnDangNhap.Size = new Size(150, 28);
             btnDangNhap.TabIndex = 11;
@@ -85,7 +79,7 @@
             // btnHuy
             // 
             btnHuy.ForeColor = SystemColors.ActiveCaptionText;
-            btnHuy.Location = new Point(142, 433);
+            btnHuy.Location = new Point(142, 422);
             btnHuy.Name = "btnHuy";
             btnHuy.Size = new Size(144, 28);
             btnHuy.TabIndex = 10;
@@ -111,7 +105,7 @@
             llbQuenMatKhau.AutoSize = true;
             llbQuenMatKhau.Font = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
             llbQuenMatKhau.ImageAlign = ContentAlignment.MiddleLeft;
-            llbQuenMatKhau.Location = new Point(147, 473);
+            llbQuenMatKhau.Location = new Point(147, 465);
             llbQuenMatKhau.Name = "llbQuenMatKhau";
             llbQuenMatKhau.Size = new Size(145, 28);
             llbQuenMatKhau.TabIndex = 8;
@@ -125,7 +119,7 @@
             llbTaoTaiKhoan.AutoSize = true;
             llbTaoTaiKhoan.Font = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
             llbTaoTaiKhoan.ImageAlign = ContentAlignment.MiddleLeft;
-            llbTaoTaiKhoan.Location = new Point(307, 473);
+            llbTaoTaiKhoan.Location = new Point(307, 465);
             llbTaoTaiKhoan.Name = "llbTaoTaiKhoan";
             llbTaoTaiKhoan.Size = new Size(135, 28);
             llbTaoTaiKhoan.TabIndex = 7;
@@ -136,7 +130,7 @@
             // tb2
             // 
             tb2.Font = new Font("Segoe UI", 10.8F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            tb2.Location = new Point(142, 349);
+            tb2.Location = new Point(145, 371);
             tb2.Name = "tb2";
             tb2.Size = new Size(302, 31);
             tb2.TabIndex = 6;
@@ -144,50 +138,10 @@
             // tb1
             // 
             tb1.Font = new Font("Segoe UI", 10.8F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            tb1.Location = new Point(144, 301);
+            tb1.Location = new Point(147, 323);
             tb1.Name = "tb1";
             tb1.Size = new Size(300, 31);
             tb1.TabIndex = 5;
-            // 
-            // rdbtn2
-            // 
-            rdbtn2.AutoSize = true;
-            rdbtn2.BackColor = Color.Transparent;
-            rdbtn2.Font = new Font("Segoe UI Semibold", 10.8F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            rdbtn2.ForeColor = SystemColors.ActiveCaptionText;
-            rdbtn2.Location = new Point(278, 397);
-            rdbtn2.Name = "rdbtn2";
-            rdbtn2.Size = new Size(97, 29);
-            rdbtn2.TabIndex = 4;
-            rdbtn2.TabStop = true;
-            rdbtn2.Text = "Quản lý";
-            rdbtn2.UseVisualStyleBackColor = false;
-            // 
-            // rdbtn1
-            // 
-            rdbtn1.AutoSize = true;
-            rdbtn1.BackColor = Color.Transparent;
-            rdbtn1.Font = new Font("Segoe UI Semibold", 10.8F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            rdbtn1.ForeColor = SystemColors.ActiveCaptionText;
-            rdbtn1.Location = new Point(142, 395);
-            rdbtn1.Name = "rdbtn1";
-            rdbtn1.Size = new Size(132, 29);
-            rdbtn1.TabIndex = 3;
-            rdbtn1.TabStop = true;
-            rdbtn1.Text = "Khách hàng ";
-            rdbtn1.UseVisualStyleBackColor = false;
-            // 
-            // lb3
-            // 
-            lb3.AutoSize = true;
-            lb3.BackColor = Color.Transparent;
-            lb3.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lb3.ForeColor = SystemColors.ActiveCaptionText;
-            lb3.Location = new Point(55, 396);
-            lb3.Name = "lb3";
-            lb3.Size = new Size(74, 28);
-            lb3.TabIndex = 2;
-            lb3.Text = "Vai trò";
             // 
             // lb2
             // 
@@ -195,7 +149,7 @@
             lb2.BackColor = Color.Transparent;
             lb2.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
             lb2.ForeColor = SystemColors.ActiveCaptionText;
-            lb2.Location = new Point(38, 349);
+            lb2.Location = new Point(41, 371);
             lb2.Name = "lb2";
             lb2.Size = new Size(108, 28);
             lb2.TabIndex = 1;
@@ -207,7 +161,7 @@
             lb1.BackColor = Color.Transparent;
             lb1.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
             lb1.ForeColor = SystemColors.ActiveCaptionText;
-            lb1.Location = new Point(0, 301);
+            lb1.Location = new Point(3, 323);
             lb1.Name = "lb1";
             lb1.Size = new Size(146, 28);
             lb1.TabIndex = 0;
@@ -236,10 +190,9 @@
 
         private Panel pblDangNhap;
         private Label lb1;
-        private Label lb3;
         private Label lb2;
-        private RadioButton rdbtn2;
-        private RadioButton rdbtn1;
+   
+
         private TextBox tb1;
         private TextBox tb2;
         private LinkLabel llbQuenMatKhau;

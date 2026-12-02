@@ -12,11 +12,11 @@ CREATE TABLE TaiKhoan (
     TrangThai BIT NOT NULL DEFAULT 1 -- 1: Hoạt động, 0: Khóa
 );
 
-
 -- 2. Bảng Khách hàng 
 CREATE TABLE KhachHang (
     MaKH INT IDENTITY(1,1) PRIMARY KEY,
     HoTen NVARCHAR(100) NOT NULL,
+    NgaySinh DATE NULL,
     SoDienThoai VARCHAR(15) NOT NULL UNIQUE,
     Email VARCHAR(100),
     DiemTichLuy INT NOT NULL DEFAULT 0 CHECK (DiemTichLuy >= 0),
@@ -24,6 +24,7 @@ CREATE TABLE KhachHang (
 );
 ALTER TABLE KhachHang 
 ADD TrangThai BIT NOT NULL DEFAULT 1; -- 1: Hoạt động, 0: Đã xóa
+
 
 -- 3. Bảng Thể loại phim
 CREATE TABLE TheLoai (
@@ -130,3 +131,5 @@ INSERT INTO KhachHang (HoTen, SoDienThoai, Email, DiemTichLuy, TenDangNhap) VALU
 (N'Nguyễn Văn Khách', '0901234567', 'khach1@gmail.com', 100, 'khachhang1');
 GO
 
+select *
+from taikhoan

@@ -90,7 +90,7 @@ namespace QuanLyRapChieuPhim.DAL
         }
 
         public bool DangKyTaiKhoan(string tenDangNhap, string matKhauHash,
-                               string hoTen, string soDienThoai, string email)
+            string hoTen, string soDienThoai, string email, DateTime ngaySinh)
         {
             using (SqlConnection connection = new SqlConnection(DataProvider.Instance.GetConnectionString()))
             {
@@ -110,14 +110,18 @@ namespace QuanLyRapChieuPhim.DAL
                         }
 
                         // INSERT vào KhachHang
-                        string query2 = @"INSERT INTO KhachHang (HoTen, SoDienThoai, Email, TenDangNhap)
-                                 VALUES (@HoTen, @SoDienThoai, @Email, @TenDangNhap)";
+                        string query2 = @"INSERT INTO KhachHang 
+                                      (HoTen, SoDienThoai, Email, TenDangNhap, NgaySinh)
+                                      VALUES 
+                                      (@HoTen, @SoDienThoai, @Email, @TenDangNhap, @NgaySinh)";
                         using (SqlCommand cmd2 = new SqlCommand(query2, connection, transaction))
                         {
                             cmd2.Parameters.AddWithValue("@HoTen", hoTen);
                             cmd2.Parameters.AddWithValue("@SoDienThoai", soDienThoai);
+
                             cmd2.Parameters.AddWithValue("@Email", string.IsNullOrWhiteSpace(email) ? DBNull.Value : (object)email);
                             cmd2.Parameters.AddWithValue("@TenDangNhap", tenDangNhap);
+                            cmd2.Parameters.AddWithValue("@NgaySinh", ngaySinh);
                             cmd2.ExecuteNonQuery();
                         }
 
