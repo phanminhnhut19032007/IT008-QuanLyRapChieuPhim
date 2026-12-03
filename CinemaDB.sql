@@ -13,15 +13,20 @@ CREATE TABLE TaiKhoan (
 );
 
 
--- 2. Bảng Khách hàng 
+-- 2. Bảng Khách hàng
 CREATE TABLE KhachHang (
     MaKH INT IDENTITY(1,1) PRIMARY KEY,
     HoTen NVARCHAR(100) NOT NULL,
+    NgaySinh DATE NULL,
     SoDienThoai VARCHAR(15) NOT NULL UNIQUE,
     Email VARCHAR(100),
     DiemTichLuy INT NOT NULL DEFAULT 0 CHECK (DiemTichLuy >= 0),
-    TenDangNhap VARCHAR(50) UNIQUE FOREIGN KEY REFERENCES TaiKhoan(TenDangNhap) ON DELETE CASCADE
+    TrangThai BIT NOT NULL DEFAULT 1,
+    TenDangNhap VARCHAR(50) UNIQUE FOREIGN KEY
+        REFERENCES TaiKhoan(TenDangNhap) ON DELETE CASCADE
 );
+
+
 
 -- 3. Bảng Thể loại phim
 CREATE TABLE TheLoai (
@@ -126,4 +131,66 @@ INSERT INTO TaiKhoan (TenDangNhap, MatKhauHash, Quyen, TrangThai) VALUES
 
 INSERT INTO KhachHang (HoTen, SoDienThoai, Email, DiemTichLuy, TenDangNhap) VALUES
 (N'Nguyễn Văn Khách', '0901234567', 'khach1@gmail.com', 100, 'khachhang1');
+GO
+
+
+GO
+
+-- 13. Trigger chống trùng lịch chiếu
+-- Đảm bảo có ít nhất 15 phút dọn phòng
+
+CREATE OR ALTER TRIGGER dbo.trg_ChongTrungLichChieu
+ON dbo.LichChieu
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        JOIN dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
+            ON i.MaPhong = lc.MaPhong
+            AND i.MaLichChieu <> lc.MaLichChieu
+        WHERE
+            i.ThoiGianBatDau < DATEADD(MINUTE, 15, lc.ThoiGianKetThuc)
+            AND lc.ThoiGianBatDau < DATEADD(MINUTE, 15, i.ThoiGianKetThuc)
+    )
+  BEGIN
+    ;THROW 50001,
+        N'Lịch chiếu bị trùng hoặc không đủ thời gian dọn phòng!', 1;
+END
+END
+GO
+
+
+-- 14. Stored Procedure kiểm tra trùng lịch chiếu
+
+CREATE OR ALTER PROCEDURE dbo.usp_KiemTraTrungLichChieu
+    @MaPhong INT,
+    @ThoiGianBatDau DATETIME,
+    @ThoiGianKetThuc DATETIME,
+    @MaLichChieu INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @ThoiGianKetThuc <= @ThoiGianBatDau
+        THROW 50002, N'Thời gian chiếu không hợp lệ!', 1;
+
+    IF EXISTS (
+        SELECT 1
+        FROM dbo.LichChieu
+        WHERE MaPhong = @MaPhong
+            AND (
+                @MaLichChieu IS NULL
+                OR MaLichChieu <> @MaLichChieu
+            )
+            AND @ThoiGianBatDau < DATEADD(MINUTE, 15, ThoiGianKetThuc)
+            AND ThoiGianBatDau < DATEADD(MINUTE, 15, @ThoiGianKetThuc)
+    )
+        SELECT CAST(1 AS BIT) AS BiTrung;
+    ELSE
+        SELECT CAST(0 AS BIT) AS BiTrung;
+END;
 GO
