@@ -46,19 +46,7 @@ namespace QuanLyRapChieuPhim.GUI
 
         private void pnlGradient_Paint(object? sender, PaintEventArgs e)
         {
-            if (sender is not Panel panel)
-                return;
-
-            Rectangle bounds = panel.ClientRectangle;
-            if (bounds.Width <= 0 || bounds.Height <= 0)
-                return;
-
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using GraphicsPath path = TaoDuongBoGoc(bounds, 14);
-            CapNhatVungBoGoc(panel, path);
-            using LinearGradientBrush brush = new LinearGradientBrush(
-                bounds, MauTimSang, MauXanhDuong, 45F);
-            e.Graphics.FillPath(brush, path);
+            
         }
 
         private void pnlWhiteCard_Paint(object? sender, PaintEventArgs e)
