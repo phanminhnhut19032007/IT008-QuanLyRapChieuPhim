@@ -507,6 +507,56 @@ END;
 GO
 
 
+-- 1. Index kiểm tra trùng lịch chiếu
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_LichChieu_MaPhong_ThoiGian'
+      AND object_id = OBJECT_ID('dbo.LichChieu')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_LichChieu_MaPhong_ThoiGian
+    ON dbo.LichChieu (MaPhong, ThoiGianBatDau)
+    INCLUDE (ThoiGianKetThuc);
+END;
+GO
+
+-- 2. Index tìm lịch chiếu theo phim
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_LichChieu_MaPhim_ThoiGian'
+      AND object_id = OBJECT_ID('dbo.LichChieu')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_LichChieu_MaPhim_ThoiGian
+    ON dbo.LichChieu (MaPhim, ThoiGianBatDau);
+END;
+GO
+
+-- 3. Index lịch sử mua vé của khách hàng
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_HoaDon_MaKH_NgayLap'
+      AND object_id = OBJECT_ID('dbo.HoaDon')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_HoaDon_MaKH_NgayLap
+    ON dbo.HoaDon (MaKH, NgayLap DESC);
+END;
+GO
+
+-- 4. Index tìm vé theo hóa đơn
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_Ve_MaHoaDon'
+      AND object_id = OBJECT_ID('dbo.Ve')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_Ve_MaHoaDon
+    ON dbo.Ve (MaHoaDon);
+END;
+GO
+
+
 
 
 
