@@ -269,6 +269,244 @@ BEGIN
     END;
 END;
 GO
+--User-Defined Table Type
+IF TYPE_ID(N'dbo.DanhSachGheDat') IS NULL
+BEGIN
+    EXEC(N'CREATE TYPE dbo.DanhSachGheDat AS TABLE
+    (
+        MaGhe INT NOT NULL PRIMARY KEY
+    )');
+END;
+GO
+
+IF TYPE_ID(N'dbo.DanhSachDichVuDat') IS NULL
+BEGIN
+    EXEC(N'CREATE TYPE dbo.DanhSachDichVuDat AS TABLE
+    (
+        MaDichVu INT NOT NULL PRIMARY KEY,
+        SoLuong INT NOT NULL
+    )');
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_ThanhToanDatVe
+    @MaLichChieu INT,
+    @MaKH INT,
+    @PhuongThucThanhToan NVARCHAR(50),
+    @DanhSachGhe dbo.DanhSachGheDat READONLY,
+    @DanhSachDichVu dbo.DanhSachDichVuDat READONLY
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        DECLARE @MaPhong INT;
+        DECLARE @MaHoaDon INT;
+        DECLARE @GiaVeCoBan DECIMAL(18,2);
+        DECLARE @TienVe DECIMAL(18,2);
+        DECLARE @TienDichVu DECIMAL(18,2);
+        DECLARE @TongTien DECIMAL(18,2);
+        DECLARE @DiemCong INT = 0;
+
+        -- 1. Kiểm tra suất chiếu
+        SELECT
+            @MaPhong = lc.MaPhong,
+            @GiaVeCoBan = lc.GiaVeCoBan
+        FROM dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.PhongChieu p WITH (HOLDLOCK)
+            ON lc.MaPhong = p.MaPhong
+        WHERE lc.MaLichChieu = @MaLichChieu
+          AND lc.TrangThai = N'Sắp chiếu'
+          AND p.TrangThai = N'Hoạt động'
+          AND lc.ThoiGianBatDau > GETDATE();
+
+        IF @MaPhong IS NULL
+            THROW 50005, N'Suất chiếu không khả dụng!', 1;
+
+        -- 2. Kiểm tra khách hàng nếu có
+        IF @MaKH IS NOT NULL AND NOT EXISTS (
+            SELECT 1
+            FROM dbo.KhachHang kh WITH (UPDLOCK, HOLDLOCK)
+            LEFT JOIN dbo.TaiKhoan tk WITH (HOLDLOCK)
+                ON kh.TenDangNhap = tk.TenDangNhap
+            WHERE kh.MaKH = @MaKH
+              AND kh.TrangThai = 1
+              AND (
+                  kh.TenDangNhap IS NULL
+                  OR tk.TrangThai = 1
+              )
+        )
+            THROW 50006, N'Khách hàng không hợp lệ!', 1;
+
+        -- 3. Kiểm tra phương thức thanh toán
+        IF @PhuongThucThanhToan IS NULL
+           OR @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'QR')
+            THROW 50007, N'Phương thức thanh toán không hợp lệ!', 1;
+
+        -- 4. Phải chọn ít nhất một ghế
+        IF NOT EXISTS (SELECT 1 FROM @DanhSachGhe)
+            THROW 50008, N'Vui lòng chọn ít nhất một ghế!', 1;
+
+        -- 5. Lấy ghế và tính giá vé từ Database
+        DECLARE @VeMua TABLE
+        (
+            MaGhe INT PRIMARY KEY,
+            GiaVe DECIMAL(18,2)
+        );
+
+        INSERT INTO @VeMua (MaGhe, GiaVe)
+        SELECT
+            g.MaGhe,
+            @GiaVeCoBan + g.PhuThu
+        FROM @DanhSachGhe ds
+        JOIN dbo.Ghe g WITH (HOLDLOCK)
+            ON ds.MaGhe = g.MaGhe
+        WHERE g.MaPhong = @MaPhong;
+
+        IF (SELECT COUNT(*) FROM @VeMua)
+           <> (SELECT COUNT(*) FROM @DanhSachGhe)
+            THROW 50004, N'Ghế không thuộc phòng của suất chiếu!', 1;
+
+        -- 6. Kiểm tra ghế đã được đặt
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.Ve v WITH (UPDLOCK, HOLDLOCK)
+            JOIN @DanhSachGhe ds
+                ON v.MaGhe = ds.MaGhe
+            WHERE v.MaLichChieu = @MaLichChieu
+        )
+            THROW 50009, N'Có ghế đã được đặt!', 1;
+
+        -- 7. Kiểm tra số lượng dịch vụ
+        IF EXISTS (
+            SELECT 1
+            FROM @DanhSachDichVu
+            WHERE SoLuong <= 0
+        )
+            THROW 50010, N'Số lượng dịch vụ không hợp lệ!', 1;
+
+        DECLARE @DichVuMua TABLE
+        (
+            MaDichVu INT PRIMARY KEY,
+            SoLuong INT,
+            DonGiaBan DECIMAL(18,2)
+        );
+
+        INSERT INTO @DichVuMua
+            (MaDichVu, SoLuong, DonGiaBan)
+        SELECT
+            dv.MaDichVu,
+            ds.SoLuong,
+            dv.DonGia
+        FROM @DanhSachDichVu ds
+        JOIN dbo.DichVu dv WITH (HOLDLOCK)
+            ON ds.MaDichVu = dv.MaDichVu
+        WHERE dv.TrangThai = 1;
+
+        IF (SELECT COUNT(*) FROM @DichVuMua)
+           <> (SELECT COUNT(*) FROM @DanhSachDichVu)
+            THROW 50011, N'Dịch vụ không khả dụng!', 1;
+
+        -- 8. Tính tổng tiền
+        SELECT @TienVe = ISNULL(SUM(GiaVe), 0)
+        FROM @VeMua;
+
+        SELECT @TienDichVu =
+            ISNULL(SUM(SoLuong * DonGiaBan), 0)
+        FROM @DichVuMua;
+
+        SET @TongTien = @TienVe + @TienDichVu;
+
+        -- 9. Tạo hóa đơn
+        INSERT INTO dbo.HoaDon
+        (
+            MaKH,
+            TienVe,
+            TienDichVu,
+            GiamGia,
+            TongTien,
+            PhuongThucThanhToan,
+            TrangThaiThanhToan
+        )
+        VALUES
+        (
+            @MaKH,
+            @TienVe,
+            @TienDichVu,
+            0,
+            @TongTien,
+            @PhuongThucThanhToan,
+            N'Đã thanh toán'
+        );
+
+        SET @MaHoaDon = CONVERT(INT, SCOPE_IDENTITY());
+
+        -- 10. Lưu vé
+        INSERT INTO dbo.Ve
+        (
+            MaLichChieu,
+            MaGhe,
+            MaHoaDon,
+            GiaVe
+        )
+        SELECT
+            @MaLichChieu,
+            MaGhe,
+            @MaHoaDon,
+            GiaVe
+        FROM @VeMua;
+
+        -- 11. Lưu dịch vụ mua kèm
+        INSERT INTO dbo.ChiTietDichVu
+        (
+            MaHoaDon,
+            MaDichVu,
+            SoLuong,
+            DonGiaBan
+        )
+        SELECT
+            @MaHoaDon,
+            MaDichVu,
+            SoLuong,
+            DonGiaBan
+        FROM @DichVuMua;
+        -- 12. Cộng điểm tích lũy
+IF @MaKH IS NOT NULL
+BEGIN
+    SET @DiemCong = CONVERT(INT, FLOOR(@TongTien / 10000.0));
+
+    UPDATE dbo.KhachHang
+    SET DiemTichLuy = DiemTichLuy + @DiemCong
+    WHERE MaKH = @MaKH;
+END;
+
+        COMMIT TRANSACTION;
+
+        
+        -- 13. Trả kết quả về C#
+   SELECT
+    @MaHoaDon AS MaHoaDon,
+    @TienVe AS TienVe,
+    @TienDichVu AS TienDichVu,
+    @TongTien AS TongTien,
+    @DiemCong AS DiemCong;
+
+    END TRY
+    BEGIN CATCH
+
+        IF XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+
+        THROW;
+
+    END CATCH;
+END;
+GO
+
+
 
 
 
