@@ -12,7 +12,7 @@ namespace Cinema.Controls
         private readonly Label lblDangChieu;
         private readonly Label lblSapChieu;
         private readonly Panel indicator; // Thanh gạch chân màu vàng
-
+        
         // Bảng màu lấy chuẩn theo ảnh mẫu Cinestar
         private readonly Color ActiveBg = Color.FromArgb(44, 34, 85);     // Tím than đậm (#2C2255)
         private readonly Color InactiveBg = Color.FromArgb(17, 23, 42);   // Xanh đen tối (#11172A)

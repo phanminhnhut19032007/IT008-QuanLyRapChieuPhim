@@ -15,12 +15,14 @@ namespace Cinema.FuntionHelper
         // cac tham so dau la thu muc, tham so cuoi cung la anh;
         public static string ResPath(params string[] paths)
         {
-            string link = Path.Combine(AppContext.BaseDirectory); // lay duong dan thu muc goc cua file dang chay
+            string link = Path.Combine(AppContext.BaseDirectory);// lay duong dan thu muc goc cua file dang chay
+            link = Path.Combine(link, "GUI");
             link = Path.Combine(link, "recourse");
             foreach (string path in paths)
             {
                 link = Path.Combine(link, path);
             }
+            
             return link;
         }
         public static void SetImage(PictureBox pic, string path, string fallbackText, float FontSize = 12f)

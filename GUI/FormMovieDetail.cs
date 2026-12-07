@@ -99,6 +99,7 @@ namespace Cinema
             _flowPage.Padding = new Padding(leftMargin, 15, 0, 30);
         }
 
+
         // Thanh nút Quay lại trang chủ
         private void BuildBackBar()
         {
@@ -180,7 +181,7 @@ namespace Cinema
             // Nhãn phân loại độ tuổi nền vàng
             var lblAgeBadge = new Label
             {
-                Text = $"👤  {MovieCard.GetAgeDescriptioṇ(_movie.age)}",
+                Text = $"👤  {MovieCard.GetAgeDescription(_movie.age)}",
                 Bounds = new Rectangle(rightX, 258, rightW,40 ),
                 BackColor = Color.FromArgb(243, 234, 40),
                 ForeColor = Color.FromArgb(17, 23, 42),
@@ -330,5 +331,6 @@ namespace Cinema
 
             _flowDates.ResumeLayout(true);
         }
+        
     }
 }

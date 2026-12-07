@@ -15,11 +15,12 @@ namespace Cinema.Model
         public DateTime? releasedate { get; set; }
         public string? pathposterfile { get; set; }
         public string? description { get; set; }
+        public string ? status { get; set; }
 
         public Movie() { }
 
         public Movie(string id, string title, string genre, string nation, int duration,
-                     string age, string trailer, string pathposterfile, DateTime? releaseDate = null, string? description = null)
+                     string age, string trailer, string pathposterfile, DateTime? releaseDate = null, string? description = null, string? status = "Đang chiếu")
         {
             this.id = id;
             this.title = title;
@@ -31,6 +32,7 @@ namespace Cinema.Model
             this.pathposterfile = pathposterfile;
             this.releasedate = releaseDate;
             this.description = description;
+            this.status = status;
         }
     }
 

@@ -13,7 +13,7 @@ CREATE TABLE TaiKhoan (
 );
 
 
--- 2. Bảng Khách hàng
+-- 2. Bảng Khách hàng   
 CREATE TABLE KhachHang (
     MaKH INT IDENTITY(1,1) PRIMARY KEY,
     HoTen NVARCHAR(100) NOT NULL,
@@ -36,9 +36,12 @@ CREATE TABLE TheLoai (
 
 -- 4. Bảng Phim 
 CREATE TABLE Phim (
-    MaPhim INT IDENTITY(1,1) PRIMARY KEY,
+    MaPhim VARCHAR (1,1) PRIMARY KEY,
     TenPhim NVARCHAR(200) NOT NULL,
     ThoiLuong INT NOT NULL CHECK (ThoiLuong > 0),
+    TheLoai NVARCHAR(500) NOT NULL,
+    DoTuoi NVARCHAR(500) NOT NULL,
+    NGKhoiCHieu Date NOT NULL,
     NgayKhoiChieu DATE NOT NULL,
     Poster NVARCHAR(500),
     TrangThai NVARCHAR(50) NOT NULL DEFAULT N'Đang chiếu' -- Đang chiếu / Ngừng chiếu

@@ -1,10 +1,15 @@
 ﻿using Cinema.Controls;
 using Cinema.Model;
+using QuanLyRapChieuPhim.BUS;
+using QuanLyRapChieuPhim.DAL;
+using QuanLyRapChieuPhim.DTO;
+using QuanLyRapChieuPhim.GUI.auth;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Text;
 using System.Linq;
 using System.Reflection.Metadata.Ecma335;
 using System.Text;
@@ -17,14 +22,24 @@ namespace Cinema
 {
     public class MainForm : Form
     {
+
+        
+        private readonly AdminSidebar _sidebar = new AdminSidebar();
+        
         public static Color Navy = Color.FromArgb(26, 26, 78);
         public static Color Orange = Color.FromArgb(255, 120, 0);
         public static Color Bg = Color.FromArgb(245, 245, 245);
         public static Color RedPrimary = Color.FromArgb(198, 40, 40);
 
+        private MovieDAL _movieDAL = new MovieDAL();
+        List<Movie> showingMovies;
+        List<Movie> upcomingMovies;
+
+
+
         DoubleBufferedFlowPanel flowpage = new DoubleBufferedFlowPanel
         {
-            Padding = new Padding(90, 0, 0, 0),
+            Padding = new Padding(80, 0, 0, 0),
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             BackColor = Color.FromArgb(26, 26, 78),
@@ -78,23 +93,55 @@ namespace Cinema
             flowpage.Controls.Add(MovieTabBar_);
             flowpage.Controls.Add(flowMovies);
             Controls.Add(pnlScroll);
+            Controls.Add(pnlScroll);
+            
             this.ActiveControl = pnlScroll;
-
-            LoadMovie(SampleData.ShowingMovie, isUpcoming: false);
+             showingMovies = _movieDAL.GetMovies("Đang chiếu");
+            upcomingMovies = _movieDAL.GetMovies("Sắp Chiếu");
+            LoadMovie(showingMovies, isUpcoming: false);
 
             MovieTabBar_.TabChanged += MovieTabBar_TabChanged;
+            _sidebar.MenuItemClicked += _sidebar_MenuItemClicked;
             
         }
+        private void _sidebar_MenuItemClicked(string key)
+        {
+            switch (key)
+            {
+                case "HOME":
+                    // Đang ở trang chủ -> làm mới lại danh sách phim
+                    LoadMovie(showingMovies, isUpcoming: false);
+                    break;
 
+                case "MOVIES":
+                    using (var movieMgr = new MovieManagerForm())
+                    {
+                        movieMgr.ShowDialog(this);
+                    }
+                    // Cập nhật lại trang chủ sau khi thêm/xóa/sửa phim và đưa trạng thái active về Trang chủ
+                    LoadMovie(showingMovies, isUpcoming: false);
+                    _sidebar.SetActiveItem("HOME");
+                    break;
+
+                case "SHOWTIMES":
+                case "THEATERS":
+                case "TICKETS":
+                case "USERS":
+                    MessageBox.Show($"Đang mở chức năng: {key} (Gắn form quản lý tương ứng của nhóm vào đây)",
+                        "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    _sidebar.SetActiveItem("HOME");
+                    break;
+            }
+        }
         private void MovieTabBar_TabChanged(int index_)
         {
             if (index_ == 1)
             {
-                LoadMovie(SampleData.ShowingMovie, isUpcoming: false);
+                LoadMovie(showingMovies, isUpcoming: false);
             }
             else if (index_ == 2)
             {
-                LoadMovie(SampleData.UpcomingMovie, isUpcoming: true);
+                LoadMovie(upcomingMovies, isUpcoming: true);
             }
         }
 
