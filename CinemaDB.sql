@@ -194,3 +194,84 @@ BEGIN
         SELECT CAST(0 AS BIT) AS BiTrung;
 END;
 GO
+
+
+
+CREATE OR ALTER PROCEDURE dbo.usp_LayDanhSachGheTheoSuatChieu
+    @MaLichChieu INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Kiểm tra suất chiếu có tồn tại không
+    IF NOT EXISTS (
+        SELECT 1
+        FROM LichChieu
+        WHERE MaLichChieu = @MaLichChieu
+    )
+    BEGIN
+        ;THROW 50003, N'Suất chiếu không tồn tại!', 1;
+    END;
+
+    SELECT
+        g.MaGhe,
+        g.TenGhe,
+        g.LoaiGhe,
+        g.PhuThu,
+        lc.GiaVeCoBan,
+
+        -- Tính giá vé
+        lc.GiaVeCoBan + g.PhuThu AS GiaVe,
+
+        -- Kiểm tra trạng thái ghế
+        CAST(
+            CASE
+                WHEN v.MaVe IS NULL THEN 0
+                ELSE 1
+            END AS BIT
+        ) AS DaDat
+
+    FROM LichChieu lc
+
+    INNER JOIN Ghe g
+        ON lc.MaPhong = g.MaPhong
+
+    LEFT JOIN Ve v
+        ON v.MaGhe = g.MaGhe
+        AND v.MaLichChieu = lc.MaLichChieu
+
+    WHERE lc.MaLichChieu = @MaLichChieu
+
+    ORDER BY g.TenGhe;
+END;
+GO
+
+
+CREATE OR ALTER TRIGGER dbo.trg_KiemTraGheThuocPhong
+ON dbo.Ve
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        INNER JOIN Ghe g
+            ON i.MaGhe = g.MaGhe
+        INNER JOIN LichChieu lc
+            ON i.MaLichChieu = lc.MaLichChieu
+        WHERE g.MaPhong <> lc.MaPhong
+    )
+    BEGIN
+        ;THROW 50004,
+            N'Ghế không thuộc phòng của suất chiếu!', 1;
+    END;
+END;
+GO
+
+
+
+
+
+
