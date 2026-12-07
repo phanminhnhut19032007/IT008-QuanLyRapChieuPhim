@@ -13,15 +13,20 @@ CREATE TABLE TaiKhoan (
 );
 
 
--- 2. Bảng Khách hàng 
+-- 2. Bảng Khách hàng
 CREATE TABLE KhachHang (
     MaKH INT IDENTITY(1,1) PRIMARY KEY,
     HoTen NVARCHAR(100) NOT NULL,
+    NgaySinh DATE NULL,
     SoDienThoai VARCHAR(15) NOT NULL UNIQUE,
     Email VARCHAR(100),
     DiemTichLuy INT NOT NULL DEFAULT 0 CHECK (DiemTichLuy >= 0),
-    TenDangNhap VARCHAR(50) UNIQUE FOREIGN KEY REFERENCES TaiKhoan(TenDangNhap) ON DELETE CASCADE
+    TrangThai BIT NOT NULL DEFAULT 1,
+    TenDangNhap VARCHAR(50) UNIQUE FOREIGN KEY
+        REFERENCES TaiKhoan(TenDangNhap) ON DELETE CASCADE
 );
+
+
 
 -- 3. Bảng Thể loại phim
 CREATE TABLE TheLoai (
@@ -127,3 +132,513 @@ INSERT INTO TaiKhoan (TenDangNhap, MatKhauHash, Quyen, TrangThai) VALUES
 INSERT INTO KhachHang (HoTen, SoDienThoai, Email, DiemTichLuy, TenDangNhap) VALUES
 (N'Nguyễn Văn Khách', '0901234567', 'khach1@gmail.com', 100, 'khachhang1');
 GO
+
+
+GO
+
+-- 13. Trigger chống trùng lịch chiếu
+-- Đảm bảo có ít nhất 15 phút dọn phòng
+
+CREATE OR ALTER TRIGGER dbo.trg_ChongTrungLichChieu
+ON dbo.LichChieu
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        JOIN dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
+            ON i.MaPhong = lc.MaPhong
+            AND i.MaLichChieu <> lc.MaLichChieu
+        WHERE
+            i.ThoiGianBatDau < DATEADD(MINUTE, 15, lc.ThoiGianKetThuc)
+            AND lc.ThoiGianBatDau < DATEADD(MINUTE, 15, i.ThoiGianKetThuc)
+    )
+  BEGIN
+    ;THROW 50001,
+        N'Lịch chiếu bị trùng hoặc không đủ thời gian dọn phòng!', 1;
+END
+END
+GO
+
+
+-- 14. Stored Procedure kiểm tra trùng lịch chiếu
+
+CREATE OR ALTER PROCEDURE dbo.usp_KiemTraTrungLichChieu
+    @MaPhong INT,
+    @ThoiGianBatDau DATETIME,
+    @ThoiGianKetThuc DATETIME,
+    @MaLichChieu INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF @ThoiGianKetThuc <= @ThoiGianBatDau
+        THROW 50002, N'Thời gian chiếu không hợp lệ!', 1;
+
+    IF EXISTS (
+        SELECT 1
+        FROM dbo.LichChieu
+        WHERE MaPhong = @MaPhong
+            AND (
+                @MaLichChieu IS NULL
+                OR MaLichChieu <> @MaLichChieu
+            )
+            AND @ThoiGianBatDau < DATEADD(MINUTE, 15, ThoiGianKetThuc)
+            AND ThoiGianBatDau < DATEADD(MINUTE, 15, @ThoiGianKetThuc)
+    )
+        SELECT CAST(1 AS BIT) AS BiTrung;
+    ELSE
+        SELECT CAST(0 AS BIT) AS BiTrung;
+END;
+GO
+
+
+
+CREATE OR ALTER PROCEDURE dbo.usp_LayDanhSachGheTheoSuatChieu
+    @MaLichChieu INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Kiểm tra suất chiếu có tồn tại không
+    IF NOT EXISTS (
+        SELECT 1
+        FROM LichChieu
+        WHERE MaLichChieu = @MaLichChieu
+    )
+    BEGIN
+        ;THROW 50003, N'Suất chiếu không tồn tại!', 1;
+    END;
+
+    SELECT
+        g.MaGhe,
+        g.TenGhe,
+        g.LoaiGhe,
+        g.PhuThu,
+        lc.GiaVeCoBan,
+
+        -- Tính giá vé
+        lc.GiaVeCoBan + g.PhuThu AS GiaVe,
+
+        -- Kiểm tra trạng thái ghế
+        CAST(
+            CASE
+                WHEN v.MaVe IS NULL THEN 0
+                ELSE 1
+            END AS BIT
+        ) AS DaDat
+
+    FROM LichChieu lc
+
+    INNER JOIN Ghe g
+        ON lc.MaPhong = g.MaPhong
+
+    LEFT JOIN Ve v
+        ON v.MaGhe = g.MaGhe
+        AND v.MaLichChieu = lc.MaLichChieu
+
+    WHERE lc.MaLichChieu = @MaLichChieu
+
+    ORDER BY g.TenGhe;
+END;
+GO
+
+
+CREATE OR ALTER TRIGGER dbo.trg_KiemTraGheThuocPhong
+ON dbo.Ve
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        INNER JOIN Ghe g
+            ON i.MaGhe = g.MaGhe
+        INNER JOIN LichChieu lc
+            ON i.MaLichChieu = lc.MaLichChieu
+        WHERE g.MaPhong <> lc.MaPhong
+    )
+    BEGIN
+        ;THROW 50004,
+            N'Ghế không thuộc phòng của suất chiếu!', 1;
+    END;
+END;
+GO
+--User-Defined Table Type
+IF TYPE_ID(N'dbo.DanhSachGheDat') IS NULL
+BEGIN
+    EXEC(N'CREATE TYPE dbo.DanhSachGheDat AS TABLE
+    (
+        MaGhe INT NOT NULL PRIMARY KEY
+    )');
+END;
+GO
+
+IF TYPE_ID(N'dbo.DanhSachDichVuDat') IS NULL
+BEGIN
+    EXEC(N'CREATE TYPE dbo.DanhSachDichVuDat AS TABLE
+    (
+        MaDichVu INT NOT NULL PRIMARY KEY,
+        SoLuong INT NOT NULL
+    )');
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.usp_ThanhToanDatVe
+    @MaLichChieu INT,
+    @MaKH INT,
+    @PhuongThucThanhToan NVARCHAR(50),
+    @DanhSachGhe dbo.DanhSachGheDat READONLY,
+    @DanhSachDichVu dbo.DanhSachDichVuDat READONLY
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        DECLARE @MaPhong INT;
+        DECLARE @MaHoaDon INT;
+        DECLARE @GiaVeCoBan DECIMAL(18,2);
+        DECLARE @TienVe DECIMAL(18,2);
+        DECLARE @TienDichVu DECIMAL(18,2);
+        DECLARE @TongTien DECIMAL(18,2);
+        DECLARE @DiemCong INT = 0;
+
+        -- 1. Kiểm tra suất chiếu
+        SELECT
+            @MaPhong = lc.MaPhong,
+            @GiaVeCoBan = lc.GiaVeCoBan
+        FROM dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.PhongChieu p WITH (HOLDLOCK)
+            ON lc.MaPhong = p.MaPhong
+        WHERE lc.MaLichChieu = @MaLichChieu
+          AND lc.TrangThai = N'Sắp chiếu'
+          AND p.TrangThai = N'Hoạt động'
+          AND lc.ThoiGianBatDau > GETDATE();
+
+        IF @MaPhong IS NULL
+            THROW 50005, N'Suất chiếu không khả dụng!', 1;
+
+        -- 2. Kiểm tra khách hàng nếu có
+        IF @MaKH IS NOT NULL AND NOT EXISTS (
+            SELECT 1
+            FROM dbo.KhachHang kh WITH (UPDLOCK, HOLDLOCK)
+            LEFT JOIN dbo.TaiKhoan tk WITH (HOLDLOCK)
+                ON kh.TenDangNhap = tk.TenDangNhap
+            WHERE kh.MaKH = @MaKH
+              AND kh.TrangThai = 1
+              AND (
+                  kh.TenDangNhap IS NULL
+                  OR tk.TrangThai = 1
+              )
+        )
+            THROW 50006, N'Khách hàng không hợp lệ!', 1;
+
+        -- 3. Kiểm tra phương thức thanh toán
+        IF @PhuongThucThanhToan IS NULL
+           OR @PhuongThucThanhToan NOT IN (N'Tiền mặt', N'QR')
+            THROW 50007, N'Phương thức thanh toán không hợp lệ!', 1;
+
+        -- 4. Phải chọn ít nhất một ghế
+        IF NOT EXISTS (SELECT 1 FROM @DanhSachGhe)
+            THROW 50008, N'Vui lòng chọn ít nhất một ghế!', 1;
+
+        -- 5. Lấy ghế và tính giá vé từ Database
+        DECLARE @VeMua TABLE
+        (
+            MaGhe INT PRIMARY KEY,
+            GiaVe DECIMAL(18,2)
+        );
+
+        INSERT INTO @VeMua (MaGhe, GiaVe)
+        SELECT
+            g.MaGhe,
+            @GiaVeCoBan + g.PhuThu
+        FROM @DanhSachGhe ds
+        JOIN dbo.Ghe g WITH (HOLDLOCK)
+            ON ds.MaGhe = g.MaGhe
+        WHERE g.MaPhong = @MaPhong;
+
+        IF (SELECT COUNT(*) FROM @VeMua)
+           <> (SELECT COUNT(*) FROM @DanhSachGhe)
+            THROW 50004, N'Ghế không thuộc phòng của suất chiếu!', 1;
+
+        -- 6. Kiểm tra ghế đã được đặt
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.Ve v WITH (UPDLOCK, HOLDLOCK)
+            JOIN @DanhSachGhe ds
+                ON v.MaGhe = ds.MaGhe
+            WHERE v.MaLichChieu = @MaLichChieu
+        )
+            THROW 50009, N'Có ghế đã được đặt!', 1;
+
+        -- 7. Kiểm tra số lượng dịch vụ
+        IF EXISTS (
+            SELECT 1
+            FROM @DanhSachDichVu
+            WHERE SoLuong <= 0
+        )
+            THROW 50010, N'Số lượng dịch vụ không hợp lệ!', 1;
+
+        DECLARE @DichVuMua TABLE
+        (
+            MaDichVu INT PRIMARY KEY,
+            SoLuong INT,
+            DonGiaBan DECIMAL(18,2)
+        );
+
+        INSERT INTO @DichVuMua
+            (MaDichVu, SoLuong, DonGiaBan)
+        SELECT
+            dv.MaDichVu,
+            ds.SoLuong,
+            dv.DonGia
+        FROM @DanhSachDichVu ds
+        JOIN dbo.DichVu dv WITH (HOLDLOCK)
+            ON ds.MaDichVu = dv.MaDichVu
+        WHERE dv.TrangThai = 1;
+
+        IF (SELECT COUNT(*) FROM @DichVuMua)
+           <> (SELECT COUNT(*) FROM @DanhSachDichVu)
+            THROW 50011, N'Dịch vụ không khả dụng!', 1;
+
+        -- 8. Tính tổng tiền
+        SELECT @TienVe = ISNULL(SUM(GiaVe), 0)
+        FROM @VeMua;
+
+        SELECT @TienDichVu =
+            ISNULL(SUM(SoLuong * DonGiaBan), 0)
+        FROM @DichVuMua;
+
+        SET @TongTien = @TienVe + @TienDichVu;
+
+        -- 9. Tạo hóa đơn
+        INSERT INTO dbo.HoaDon
+        (
+            MaKH,
+            TienVe,
+            TienDichVu,
+            GiamGia,
+            TongTien,
+            PhuongThucThanhToan,
+            TrangThaiThanhToan
+        )
+        VALUES
+        (
+            @MaKH,
+            @TienVe,
+            @TienDichVu,
+            0,
+            @TongTien,
+            @PhuongThucThanhToan,
+            N'Đã thanh toán'
+        );
+
+        SET @MaHoaDon = CONVERT(INT, SCOPE_IDENTITY());
+
+        -- 10. Lưu vé
+        INSERT INTO dbo.Ve
+        (
+            MaLichChieu,
+            MaGhe,
+            MaHoaDon,
+            GiaVe
+        )
+        SELECT
+            @MaLichChieu,
+            MaGhe,
+            @MaHoaDon,
+            GiaVe
+        FROM @VeMua;
+
+        -- 11. Lưu dịch vụ mua kèm
+        INSERT INTO dbo.ChiTietDichVu
+        (
+            MaHoaDon,
+            MaDichVu,
+            SoLuong,
+            DonGiaBan
+        )
+        SELECT
+            @MaHoaDon,
+            MaDichVu,
+            SoLuong,
+            DonGiaBan
+        FROM @DichVuMua;
+        -- 12. Cộng điểm tích lũy
+IF @MaKH IS NOT NULL
+BEGIN
+    SET @DiemCong = CONVERT(INT, FLOOR(@TongTien / 10000.0));
+
+    UPDATE dbo.KhachHang
+    SET DiemTichLuy = DiemTichLuy + @DiemCong
+    WHERE MaKH = @MaKH;
+END;
+
+        COMMIT TRANSACTION;
+
+        
+        -- 13. Trả kết quả về C#
+   SELECT
+    @MaHoaDon AS MaHoaDon,
+    @TienVe AS TienVe,
+    @TienDichVu AS TienDichVu,
+    @TongTien AS TongTien,
+    @DiemCong AS DiemCong;
+
+    END TRY
+    BEGIN CATCH
+
+        IF XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+
+        THROW;
+
+    END CATCH;
+END;
+GO
+
+
+-- 14.Index kiểm tra trùng lịch chiếu
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_LichChieu_MaPhong_ThoiGian'
+      AND object_id = OBJECT_ID('dbo.LichChieu')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_LichChieu_MaPhong_ThoiGian
+    ON dbo.LichChieu (MaPhong, ThoiGianBatDau)
+    INCLUDE (ThoiGianKetThuc);
+END;
+GO
+
+-- 15. Index tìm lịch chiếu theo phim
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_LichChieu_MaPhim_ThoiGian'
+      AND object_id = OBJECT_ID('dbo.LichChieu')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_LichChieu_MaPhim_ThoiGian
+    ON dbo.LichChieu (MaPhim, ThoiGianBatDau);
+END;
+GO
+
+-- 16.Index lịch sử mua vé của khách hàng
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_HoaDon_MaKH_NgayLap'
+      AND object_id = OBJECT_ID('dbo.HoaDon')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_HoaDon_MaKH_NgayLap
+    ON dbo.HoaDon (MaKH, NgayLap DESC);
+END;
+GO
+
+-- 17 . Index tìm vé theo hóa đơn
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'IX_Ve_MaHoaDon'
+      AND object_id = OBJECT_ID('dbo.Ve')
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_Ve_MaHoaDon
+    ON dbo.Ve (MaHoaDon);
+END;
+GO
+
+-- Ngăn đổi phòng của suất chiếu đã có vé
+CREATE OR ALTER TRIGGER dbo.trg_KhongDoiPhongLichChieu
+ON dbo.LichChieu
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Chỉ kiểm tra khi UPDATE thuộc tính MaPhong
+    IF NOT UPDATE(MaPhong)
+        RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        JOIN deleted d
+            ON i.MaLichChieu = d.MaLichChieu
+        JOIN dbo.Ve v WITH (UPDLOCK, HOLDLOCK)
+            ON i.MaLichChieu = v.MaLichChieu
+
+        -- Mã phòng mới khác mã phòng cũ
+        WHERE i.MaPhong <> d.MaPhong
+    )
+    BEGIN
+        ;THROW 50012,
+            N'Không thể đổi phòng của suất chiếu đã bán vé!', 1;
+    END;
+END;
+GO
+
+-- Ngăn chuyển ghế đã có vé sang phòng khác
+CREATE OR ALTER TRIGGER dbo.trg_KhongChuyenGheDaBan
+ON dbo.Ghe
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Chỉ kiểm tra khi UPDATE thuộc tính MaPhong
+    IF NOT UPDATE(MaPhong)
+        RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        JOIN deleted d
+            ON i.MaGhe = d.MaGhe
+        JOIN dbo.Ve v WITH (UPDLOCK, HOLDLOCK)
+            ON i.MaGhe = v.MaGhe
+
+        -- Kiểm tra ghế có bị chuyển phòng không
+        WHERE i.MaPhong <> d.MaPhong
+    )
+    BEGIN
+        ;THROW 50013,
+            N'Không thể chuyển ghế đã có vé sang phòng khác!', 1;
+    END;
+END;
+GO
+
+-- Kiểm tra ràng buộc đã tồn tại hay chưa
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE name = 'CK_HoaDon_TongTien'
+      AND parent_object_id = OBJECT_ID('dbo.HoaDon')
+)
+BEGIN
+    -- WITH CHECK: Kiểm tra cả dữ liệu đã tồn tại trong bảng
+    ALTER TABLE dbo.HoaDon
+    WITH CHECK
+
+    -- Bổ sung ràng buộc kiểm tra công thức tổng tiền
+    ADD CONSTRAINT CK_HoaDon_TongTien
+    CHECK (
+        TongTien = TienVe + TienDichVu - GiamGia
+    );
+END;
+GO
+
+
+
+
+
+
+
