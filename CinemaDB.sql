@@ -507,7 +507,7 @@ END;
 GO
 
 
--- 1. Index kiểm tra trùng lịch chiếu
+-- 14.Index kiểm tra trùng lịch chiếu
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = 'IX_LichChieu_MaPhong_ThoiGian'
@@ -520,7 +520,7 @@ BEGIN
 END;
 GO
 
--- 2. Index tìm lịch chiếu theo phim
+-- 15. Index tìm lịch chiếu theo phim
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = 'IX_LichChieu_MaPhim_ThoiGian'
@@ -532,7 +532,7 @@ BEGIN
 END;
 GO
 
--- 3. Index lịch sử mua vé của khách hàng
+-- 16.Index lịch sử mua vé của khách hàng
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = 'IX_HoaDon_MaKH_NgayLap'
@@ -544,7 +544,7 @@ BEGIN
 END;
 GO
 
--- 4. Index tìm vé theo hóa đơn
+-- 17 . Index tìm vé theo hóa đơn
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = 'IX_Ve_MaHoaDon'
@@ -555,6 +555,7 @@ BEGIN
     ON dbo.Ve (MaHoaDon);
 END;
 GO
+
 
 
 
