@@ -556,7 +556,85 @@ BEGIN
 END;
 GO
 
+-- Ngăn đổi phòng của suất chiếu đã có vé
+CREATE OR ALTER TRIGGER dbo.trg_KhongDoiPhongLichChieu
+ON dbo.LichChieu
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
 
+    -- Chỉ kiểm tra khi UPDATE thuộc tính MaPhong
+    IF NOT UPDATE(MaPhong)
+        RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        JOIN deleted d
+            ON i.MaLichChieu = d.MaLichChieu
+        JOIN dbo.Ve v WITH (UPDLOCK, HOLDLOCK)
+            ON i.MaLichChieu = v.MaLichChieu
+
+        -- Mã phòng mới khác mã phòng cũ
+        WHERE i.MaPhong <> d.MaPhong
+    )
+    BEGIN
+        ;THROW 50012,
+            N'Không thể đổi phòng của suất chiếu đã bán vé!', 1;
+    END;
+END;
+GO
+
+-- Ngăn chuyển ghế đã có vé sang phòng khác
+CREATE OR ALTER TRIGGER dbo.trg_KhongChuyenGheDaBan
+ON dbo.Ghe
+AFTER UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    -- Chỉ kiểm tra khi UPDATE thuộc tính MaPhong
+    IF NOT UPDATE(MaPhong)
+        RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted i
+        JOIN deleted d
+            ON i.MaGhe = d.MaGhe
+        JOIN dbo.Ve v WITH (UPDLOCK, HOLDLOCK)
+            ON i.MaGhe = v.MaGhe
+
+        -- Kiểm tra ghế có bị chuyển phòng không
+        WHERE i.MaPhong <> d.MaPhong
+    )
+    BEGIN
+        ;THROW 50013,
+            N'Không thể chuyển ghế đã có vé sang phòng khác!', 1;
+    END;
+END;
+GO
+
+-- Kiểm tra ràng buộc đã tồn tại hay chưa
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE name = 'CK_HoaDon_TongTien'
+      AND parent_object_id = OBJECT_ID('dbo.HoaDon')
+)
+BEGIN
+    -- WITH CHECK: Kiểm tra cả dữ liệu đã tồn tại trong bảng
+    ALTER TABLE dbo.HoaDon
+    WITH CHECK
+
+    -- Bổ sung ràng buộc kiểm tra công thức tổng tiền
+    ADD CONSTRAINT CK_HoaDon_TongTien
+    CHECK (
+        TongTien = TienVe + TienDichVu - GiamGia
+    );
+END;
+GO
 
 
 
