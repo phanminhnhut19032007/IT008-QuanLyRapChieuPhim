@@ -62,33 +62,34 @@ namespace Cinema
 
             SuspendLayout();
 
-            // 1. Cấu hình vùng nội dung chính bên phải
+            // 1. Vùng nội dung chính bên phải (KHÔNG dùng AutoScroll để grid tự có thanh cuộn riêng)
             _pnlMainContent.Dock = DockStyle.Fill;
             _pnlMainContent.BackColor = BgDark;
-            _pnlMainContent.AutoScroll = true;
+            _pnlMainContent.AutoScroll = false;
 
-            // 2. Cấu hình AdminSidebar bên trái
+            // 2. Sidebar bên trái
             _sidebar.Dock = DockStyle.Left;
-            // Đánh dấu mục "Quản lý Suất chiếu" đang hoạt động (nếu AdminSidebar để public hàm SetActiveItem)
             _sidebar.SetActiveItem("SHOWTIMES");
 
-            // 3. Xây dựng 3 phần giao diện vào bên trong _pnlMainContent
-            BuildHeaderBar();
-            BuildInputSection();
+            // 3. Xây dựng giao diện.
+            // Control add SAU sẽ được dock TRƯỚC (nằm trên cùng), nên thứ tự phải là:
+            // Grid (Fill) -> Form nhập liệu (Top) -> Header (Top)
             BuildGridSection();
+            BuildInputSection();
+            BuildHeaderBar();
 
-            // 4. Add _pnlMainContent (Fill) TRƯỚC, Add _adminSidebar (Left) SAU CÙNG
+            // 4. Add Fill TRƯỚC, Sidebar (Left) SAU CÙNG
             Controls.Add(_pnlMainContent);
             Controls.Add(_sidebar);
             _sidebar.MenuItemClicked += _sidebar_MenuItemClicked;
+
             ResumeLayout(true);
-            
+
             LoadComboBoxData();
             LoadShowtimeGrid();
         }
 
-       
-
+        // ================= 1. THANH TIÊU ĐỀ =================
         private void BuildHeaderBar()
         {
             var pnlTop = new Panel
@@ -112,8 +113,7 @@ namespace Cinema
             {
                 Text = "← Quay lại trang chủ",
                 Size = new Size(195, 36),
-                Location = new Point(pnlTop.Width - 215, 11),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(1000, 11),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BgDark,
                 ForeColor = AccentYellow,
@@ -124,18 +124,21 @@ namespace Cinema
             btnClose.FlatAppearance.BorderSize = 1;
             btnClose.Click += (s, e) => this.Close();
 
+            // Luôn bám mép phải khi đổi kích thước cửa sổ
+            pnlTop.Resize += (s, e) => btnClose.Left = pnlTop.Width - btnClose.Width - 25;
+
             pnlTop.Controls.Add(lblTitle);
             pnlTop.Controls.Add(btnClose);
             _pnlMainContent.Controls.Add(pnlTop);
         }
 
+        // ================= 2. KHU VỰC NHẬP LIỆU =================
         private void BuildInputSection()
         {
             var pnlForm = new Panel
             {
-                Location = new Point(20, 72),
-                Size = new Size(1224, 245),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Top,
+                Height = 245,
                 BackColor = CardBg
             };
 
@@ -221,16 +224,38 @@ namespace Cinema
             _btnDelete.Click += BtnDelete_Click;
             _btnClear.Click += (s, e) => ClearInputs();
 
+            // Các nút CRUD luôn bám mép phải khi cửa sổ co giãn
+            pnlForm.Resize += (s, e) =>
+            {
+                int left = Math.Max(975, pnlForm.Width - 220 - 20);
+                _btnAdd.Left = left;
+                _btnUpdate.Left = left;
+                _btnDelete.Left = left;
+                _btnClear.Left = left;
+            };
+
+            // Khoảng cách giữa form và bảng (add TRƯỚC form để form nằm trên spacer)
+            var spacer = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = BgDark };
+
+            _pnlMainContent.Controls.Add(spacer);
             _pnlMainContent.Controls.Add(pnlForm);
         }
 
+        // ================= 3. KHU VỰC LỌC + BẢNG =================
         private void BuildGridSection()
         {
+            // Khung ngoài chiếm toàn bộ phần còn lại
             var pnlBottom = new Panel
             {
-                Location = new Point(20, 332),
-                Size = new Size(1224, 375),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
+                BackColor = CardBg
+            };
+
+            // Thanh lọc ở trên
+            var pnlFilter = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 58,
                 BackColor = CardBg
             };
 
@@ -265,18 +290,26 @@ namespace Cinema
             _dtpFilterDate.Enabled = false;
             _dtpFilterDate.ValueChanged += (s, e) => LoadShowtimeGrid();
 
-            pnlBottom.Controls.Add(lblFilterMovie);
-            pnlBottom.Controls.Add(_cboFilterMovie);
-            pnlBottom.Controls.Add(_chkFilterByDate);
-            pnlBottom.Controls.Add(_dtpFilterDate);
+            pnlFilter.Controls.Add(lblFilterMovie);
+            pnlFilter.Controls.Add(_cboFilterMovie);
+            pnlFilter.Controls.Add(_chkFilterByDate);
+            pnlFilter.Controls.Add(_dtpFilterDate);
 
-            // Bảng DataGridView
-            _dgvShowtimes.Bounds = new Rectangle(20, 56, 1184, 300);
-            _dgvShowtimes.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            // Vùng chứa grid (có lề). Grid Dock Fill nên thanh cuộn luôn nằm trong vùng nhìn thấy
+            var pnlGridHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = CardBg,
+                Padding = new Padding(20, 0, 20, 16)
+            };
+
+            _dgvShowtimes.Dock = DockStyle.Fill;
+            _dgvShowtimes.ScrollBars = ScrollBars.Both;
             _dgvShowtimes.BackgroundColor = BgDark;
             _dgvShowtimes.BorderStyle = BorderStyle.None;
             _dgvShowtimes.AllowUserToAddRows = false;
             _dgvShowtimes.AllowUserToDeleteRows = false;
+            _dgvShowtimes.AllowUserToResizeRows = false;
             _dgvShowtimes.ReadOnly = true;
             _dgvShowtimes.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _dgvShowtimes.MultiSelect = false;
@@ -315,7 +348,12 @@ namespace Cinema
 
             _dgvShowtimes.CellClick += DgvShowtimes_CellClick;
 
-            pnlBottom.Controls.Add(_dgvShowtimes);
+            pnlGridHost.Controls.Add(_dgvShowtimes);
+
+            // Thứ tự: Fill add trước, Top add sau
+            pnlBottom.Controls.Add(pnlGridHost);
+            pnlBottom.Controls.Add(pnlFilter);
+
             _pnlMainContent.Controls.Add(pnlBottom);
         }
 
@@ -605,23 +643,25 @@ namespace Cinema
             btn.FlatAppearance.BorderSize = 0;
             parent.Controls.Add(btn);
         }
+
         private void _sidebar_MenuItemClicked(string key)
         {
             switch (key)
             {
                 case "HOME":
-                    // Đang ở trang chủ -> làm mới lại danh sách phim
-
+                    // Đang ở trang chủ -> làm mới lại danh sách
                     break;
 
                 case "MOVIES":
                     MovieManagerForm frmmovie = new MovieManagerForm();
                     frmmovie.ShowDialog();
-                    this.Hide();
+                    this.Close();
                     break;
+
                 case "SHOWTIMES":
                     return;
-                
+
+                case "THEATERS":
                 case "TICKETS":
                 case "USERS":
                     MessageBox.Show($"Đang mở chức năng: {key} (Gắn form quản lý tương ứng của nhóm vào đây)",

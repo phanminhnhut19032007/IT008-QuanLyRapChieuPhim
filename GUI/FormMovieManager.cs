@@ -62,33 +62,33 @@ namespace Cinema
 
             SuspendLayout();
 
-            // 1. Cấu hình vùng nội dung chính bên phải
+            // 1. Vùng nội dung chính bên phải (KHÔNG dùng AutoScroll để grid tự có thanh cuộn riêng)
             _pnlMainContent.Dock = DockStyle.Fill;
             _pnlMainContent.BackColor = BgDark;
-            _pnlMainContent.AutoScroll = true;
+            _pnlMainContent.AutoScroll = false;
 
-            // 2. Cấu hình AdminSidebar bên trái
+            // 2. Sidebar bên trái
             _sidebar.Dock = DockStyle.Left;
             _sidebar.SetActiveItem("MOVIES");
 
-            // 3. Xây dựng 3 phần giao diện vào bên trong _pnlMainContent
-            BuildHeaderBar();
-            BuildInputSection();
+            // 3. Xây dựng giao diện.
+            // Control add SAU sẽ được dock TRƯỚC (nằm trên cùng), nên thứ tự phải là:
+            // Grid (Fill) -> Form nhập liệu (Top) -> Header (Top)
             BuildGridSection();
+            BuildInputSection();
+            BuildHeaderBar();
 
-            // 4. Add _pnlMainContent (Fill) TRƯỚC, Add _adminSidebar (Left) SAU CÙNG
-            _pnlMainContent.Dock = DockStyle.Fill;
-            _sidebar.Dock = DockStyle.Left;
-
-            Controls.Add(_pnlMainContent); // Add Fill trước (nằm cuối mảng Controls)
+            // 4. Add Fill TRƯỚC, Sidebar (Left) SAU CÙNG
+            Controls.Add(_pnlMainContent);
             Controls.Add(_sidebar);
             _sidebar.MenuItemClicked += _sidebar_MenuItemClicked;
+
             ResumeLayout(true);
 
             LoadMovieGrid();
         }
 
-
+        // ================= 1. THANH TIÊU ĐỀ =================
         private void BuildHeaderBar()
         {
             var pnlTop = new Panel
@@ -112,8 +112,7 @@ namespace Cinema
             {
                 Text = "← Quay lại trang chủ",
                 Size = new Size(195, 36),
-                Location = new Point(pnlTop.Width - 220, 11),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Location = new Point(1000, 11),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BgDark,
                 ForeColor = AccentYellow,
@@ -124,19 +123,21 @@ namespace Cinema
             btnClose.FlatAppearance.BorderSize = 1;
             btnClose.Click += (s, e) => this.Close();
 
+            // Luôn bám mép phải khi đổi kích thước cửa sổ
+            pnlTop.Resize += (s, e) => btnClose.Left = pnlTop.Width - btnClose.Width - 25;
+
             pnlTop.Controls.Add(lblTitle);
             pnlTop.Controls.Add(btnClose);
-            Controls.Add(pnlTop);
+            _pnlMainContent.Controls.Add(pnlTop);
         }
 
-        // 2. Khu vực nhập thông tin phim + Xem trước Poster + Nút CRUD
+        // ================= 2. KHU VỰC NHẬP LIỆU =================
         private void BuildInputSection()
         {
             var pnlForm = new Panel
             {
-                Location = new Point(20, 72),
-                Size = new Size(1224, 305),
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Top,
+                Height = 305,
                 BackColor = CardBg
             };
 
@@ -244,6 +245,16 @@ namespace Cinema
             _btnDelete.Click += BtnDelete_Click;
             _btnClear.Click += (s, e) => ClearInputs();
 
+            // Các nút CRUD luôn bám mép phải khi cửa sổ co giãn
+            pnlForm.Resize += (s, e) =>
+            {
+                int left = Math.Max(1018, pnlForm.Width - 185 - 20);
+                _btnAdd.Left = left;
+                _btnUpdate.Left = left;
+                _btnDelete.Left = left;
+                _btnClear.Left = left;
+            };
+
             var lblNote = new Label
             {
                 Text = "* Bấm chọn một dòng phim ở bảng bên dưới để chỉnh sửa hoặc xóa. Khi thêm mới, Mã phim không được trùng.",
@@ -253,17 +264,28 @@ namespace Cinema
             };
             pnlForm.Controls.Add(lblNote);
 
+            // Khoảng cách giữa form và bảng (add TRƯỚC form để form nằm trên spacer)
+            var spacer = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = BgDark };
+
+            _pnlMainContent.Controls.Add(spacer);
             _pnlMainContent.Controls.Add(pnlForm);
         }
 
-        // 3. Khu vực tìm kiếm + Bảng DataGridView
+        // ================= 3. KHU VỰC TÌM KIẾM + BẢNG =================
         private void BuildGridSection()
         {
+            // Khung ngoài chiếm toàn bộ phần còn lại
             var pnlBottom = new Panel
             {
-                Location = new Point(20, 390),
-                Size = new Size(1224, 315),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Fill,
+                BackColor = CardBg
+            };
+
+            // Thanh tìm kiếm ở trên
+            var pnlSearch = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 52,
                 BackColor = CardBg
             };
 
@@ -298,17 +320,26 @@ namespace Cinema
             _cboFilterStatus.SelectedIndex = 0;
             _cboFilterStatus.SelectedIndexChanged += (s, e) => LoadMovieGrid();
 
-            pnlBottom.Controls.Add(lblSearch);
-            pnlBottom.Controls.Add(_txtSearch);
-            pnlBottom.Controls.Add(lblFilter);
-            pnlBottom.Controls.Add(_cboFilterStatus);
+            pnlSearch.Controls.Add(lblSearch);
+            pnlSearch.Controls.Add(_txtSearch);
+            pnlSearch.Controls.Add(lblFilter);
+            pnlSearch.Controls.Add(_cboFilterStatus);
 
-            _dgvMovies.Bounds = new Rectangle(16, 52, 1192, 248);
-            _dgvMovies.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            // Vùng chứa grid (có lề). Grid Dock Fill nên thanh cuộn luôn nằm trong vùng nhìn thấy
+            var pnlGridHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = CardBg,
+                Padding = new Padding(16, 0, 16, 16)
+            };
+
+            _dgvMovies.Dock = DockStyle.Fill;
+            _dgvMovies.ScrollBars = ScrollBars.Both;
             _dgvMovies.BackgroundColor = BgDark;
             _dgvMovies.BorderStyle = BorderStyle.None;
             _dgvMovies.AllowUserToAddRows = false;
             _dgvMovies.AllowUserToDeleteRows = false;
+            _dgvMovies.AllowUserToResizeRows = false;
             _dgvMovies.ReadOnly = true;
             _dgvMovies.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _dgvMovies.MultiSelect = false;
@@ -339,7 +370,7 @@ namespace Cinema
             _dgvMovies.Columns.Add("ReleaseDate", "Khởi Chiếu");
 
             _dgvMovies.Columns["Id"].FillWeight = 55;
-            _dgvMovies.Columns["Title"].FillWeight = 160;
+            _dgvMovies.Columns["Title"].FillWeight = 140;
             _dgvMovies.Columns["Status"].FillWeight = 85;
             _dgvMovies.Columns["Genre"].FillWeight = 115;
             _dgvMovies.Columns["Nation"].FillWeight = 80;
@@ -349,7 +380,12 @@ namespace Cinema
 
             _dgvMovies.CellClick += DgvMovies_CellClick;
 
-            pnlBottom.Controls.Add(_dgvMovies);
+            pnlGridHost.Controls.Add(_dgvMovies);
+
+            // Thứ tự: Fill add trước, Top add sau
+            pnlBottom.Controls.Add(pnlGridHost);
+            pnlBottom.Controls.Add(pnlSearch);
+
             _pnlMainContent.Controls.Add(pnlBottom);
         }
 
@@ -454,20 +490,7 @@ namespace Cinema
                     return;
                 }
 
-                var newMovie = new Movie
-                {
-                    id = id,
-                    title = _txtTitle.Text.Trim(),
-                    genre = _txtGenre.Text.Trim(),
-                    nation = _txtNation.Text.Trim(),
-                    duration = (int)_numDuration.Value,
-                    age = _cboAge.SelectedItem?.ToString() ?? "P",
-                    trailer = _txtTrailer.Text.Trim(),
-                    pathposterfile = _txtPosterFile.Text.Trim(),
-                    releasedate = _dtpRelease.Value.Date, // Luôn truyền ngày vì cột NgayKhoiChieu là NOT NULL
-                    status = _cboStatus.SelectedItem?.ToString() ?? "Đang chiếu",
-                    description = _txtDescription.Text.Trim()
-                };
+                var newMovie = BuildMovieFromInputs(id);
 
                 if (_movieDal.Insert(newMovie))
                 {
@@ -499,20 +522,7 @@ namespace Cinema
 
             try
             {
-                var updatedMovie = new Movie
-                {
-                    id = id,
-                    title = _txtTitle.Text.Trim(),
-                    genre = _txtGenre.Text.Trim(),
-                    nation = _txtNation.Text.Trim(),
-                    duration = (int)_numDuration.Value,
-                    age = _cboAge.SelectedItem?.ToString() ?? "P",
-                    trailer = _txtTrailer.Text.Trim(),
-                    pathposterfile = _txtPosterFile.Text.Trim(),
-                    releasedate = _dtpRelease.Value.Date, // Luôn truyền ngày vì cột NgayKhoiChieu là NOT NULL
-                    status = _cboStatus.SelectedItem?.ToString() ?? "Đang chiếu",
-                    description = _txtDescription.Text.Trim()
-                };
+                var updatedMovie = BuildMovieFromInputs(id);
 
                 if (_movieDal.Update(updatedMovie))
                 {
@@ -557,6 +567,25 @@ namespace Cinema
                 MessageBox.Show($"Không thể xóa phim (có thể phim đang có lịch chiếu hoặc vé đã đặt):\n{ex.Message}",
                     "Lỗi Database", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        // Gom code tạo đối tượng Movie từ form để dùng chung cho Thêm / Sửa
+        private Movie BuildMovieFromInputs(string id)
+        {
+            return new Movie
+            {
+                id = id,
+                title = _txtTitle.Text.Trim(),
+                genre = _txtGenre.Text.Trim(),
+                nation = _txtNation.Text.Trim(),
+                duration = (int)_numDuration.Value,
+                age = _cboAge.SelectedItem?.ToString() ?? "P",
+                trailer = _txtTrailer.Text.Trim(),
+                pathposterfile = _txtPosterFile.Text.Trim(),
+                releasedate = _dtpRelease.Value.Date, // Luôn truyền ngày vì cột NgayKhoiChieu là NOT NULL
+                status = _cboStatus.SelectedItem?.ToString() ?? "Đang chiếu",
+                description = _txtDescription.Text.Trim()
+            };
         }
 
         private void ClearInputs()
@@ -659,16 +688,17 @@ namespace Cinema
             {
                 case "HOME":
                     // Đang ở trang chủ -> làm mới lại danh sách phim
-
                     break;
 
                 case "MOVIES":
                     return;
+
                 case "SHOWTIMES":
                     FormManagerScheadule frmscheadule = new FormManagerScheadule();
                     frmscheadule.ShowDialog();
                     this.Close();
                     break;
+
                 case "THEATERS":
                 case "TICKETS":
                 case "USERS":
