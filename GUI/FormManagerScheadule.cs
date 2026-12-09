@@ -26,7 +26,7 @@ namespace Cinema
         private List<Showtime> _currentShowtimes = new List<Showtime>();
 
         // Layout chính
-        private readonly AdminSidebar _adminSidebar = new AdminSidebar();
+        private readonly AdminSidebar _sidebar = new AdminSidebar();
         private readonly Panel _pnlMainContent = new Panel();
 
         // Controls nhập liệu
@@ -68,9 +68,9 @@ namespace Cinema
             _pnlMainContent.AutoScroll = true;
 
             // 2. Cấu hình AdminSidebar bên trái
-            _adminSidebar.Dock = DockStyle.Left;
+            _sidebar.Dock = DockStyle.Left;
             // Đánh dấu mục "Quản lý Suất chiếu" đang hoạt động (nếu AdminSidebar để public hàm SetActiveItem)
-            // _adminSidebar.SetActiveItem("SHOWTIMES");
+            _sidebar.SetActiveItem("SHOWTIMES");
 
             // 3. Xây dựng 3 phần giao diện vào bên trong _pnlMainContent
             BuildHeaderBar();
@@ -79,13 +79,15 @@ namespace Cinema
 
             // 4. Add _pnlMainContent (Fill) TRƯỚC, Add _adminSidebar (Left) SAU CÙNG
             Controls.Add(_pnlMainContent);
-            Controls.Add(_adminSidebar);
-
+            Controls.Add(_sidebar);
+            _sidebar.MenuItemClicked += _sidebar_MenuItemClicked;
             ResumeLayout(true);
-
+            
             LoadComboBoxData();
             LoadShowtimeGrid();
         }
+
+       
 
         private void BuildHeaderBar()
         {
@@ -602,6 +604,31 @@ namespace Cinema
             btn.Cursor = Cursors.Hand;
             btn.FlatAppearance.BorderSize = 0;
             parent.Controls.Add(btn);
+        }
+        private void _sidebar_MenuItemClicked(string key)
+        {
+            switch (key)
+            {
+                case "HOME":
+                    // Đang ở trang chủ -> làm mới lại danh sách phim
+
+                    break;
+
+                case "MOVIES":
+                    MovieManagerForm frmmovie = new MovieManagerForm();
+                    frmmovie.ShowDialog();
+                    this.Hide();
+                    break;
+                case "SHOWTIMES":
+                    return;
+                
+                case "TICKETS":
+                case "USERS":
+                    MessageBox.Show($"Đang mở chức năng: {key} (Gắn form quản lý tương ứng của nhóm vào đây)",
+                        "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    _sidebar.SetActiveItem("HOME");
+                    break;
+            }
         }
     }
 }

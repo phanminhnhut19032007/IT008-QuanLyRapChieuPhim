@@ -197,3 +197,74 @@ BEGIN
         SELECT CAST(0 AS BIT) AS BiTrung;
 END;
 GO
+
+USE CinemaDB;
+GO
+
+-- 1. Kiểm tra kiểu dữ liệu thực tế của cột MaPhim trong bảng Phim (để tham chiếu)
+SELECT COLUMN_NAME, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_NAME = 'Phim' AND COLUMN_NAME = 'MaPhim';
+GO
+
+-- 2. Tự động tạo bảng SUATCHIEU khớp 100% kiểu dữ liệu với dbo.Phim(MaPhim)
+DECLARE @MaPhimType NVARCHAR(100);
+
+SELECT @MaPhimType = 
+    DATA_TYPE + 
+    CASE 
+        WHEN CHARACTER_MAXIMUM_LENGTH = -1 THEN '(MAX)'
+        WHEN CHARACTER_MAXIMUM_LENGTH IS NOT NULL THEN '(' + CAST(CHARACTER_MAXIMUM_LENGTH AS VARCHAR(10)) + ')'
+        ELSE ''
+    END
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'Phim' AND COLUMN_NAME = 'MaPhim';
+
+IF OBJECT_ID('dbo.SUATCHIEU', 'U') IS NULL
+BEGIN
+    DECLARE @SqlCreate NVARCHAR(MAX) = N'
+    CREATE TABLE dbo.SUATCHIEU (
+        MaSuat VARCHAR(20) PRIMARY KEY,
+        MaPhim ' + @MaPhimType + N' NOT NULL,
+        MaPhong VARCHAR(20) NOT NULL,
+        NgayChieu DATE NOT NULL,
+        GioBatDau TIME(0) NOT NULL,
+        GioKetThuc TIME(0) NOT NULL,
+        GiaVe DECIMAL(18, 0) NOT NULL DEFAULT 75000,
+
+        CONSTRAINT FK_SUATCHIEU_PHIM FOREIGN KEY (MaPhim) REFERENCES dbo.Phim(MaPhim),
+        CONSTRAINT FK_SUATCHIEU_PHONG FOREIGN KEY (MaPhong) REFERENCES dbo.PHONGCHIEU(MaPhong),
+        CONSTRAINT CK_SUATCHIEU_GIO CHECK (GioKetThuc > GioBatDau)
+    );';
+    EXEC sp_executesql @SqlCreate;
+END
+GO
+
+-- 3. Thêm dữ liệu mẫu suất chiếu
+INSERT INTO dbo.SUATCHIEU (MaSuat, MaPhim, MaPhong, NgayChieu, GioBatDau, GioKetThuc, GiaVe)
+VALUES
+('SC01', 'M01', 'P01', '2026-12-08', '10:40:00', '13:00:00', 75000),
+('SC02', 'M01', 'P01', '2026-12-08', '13:20:00', '15:40:00', 75000),
+('SC03', 'M01', 'P01', '2026-12-08', '16:00:00', '18:20:00', 85000),
+('SC04', 'M01', 'P01', '2026-12-08', '20:30:00', '22:50:00', 90000),
+('SC05', 'M01', 'P03', '2026-12-08', '19:00:00', '21:20:00', 120000),
+
+('SC06', 'M01', 'P01', '2026-12-09', '09:30:00', '11:50:00', 75000),
+('SC07', 'M01', 'P01', '2026-12-09', '14:15:00', '16:35:00', 75000),
+('SC08', 'M01', 'P02', '2026-12-09', '18:45:00', '21:05:00', 95000),
+
+('SC09', 'M02', 'P02', '2026-12-08', '09:00:00', '11:04:00', 70000),
+('SC10', 'M02', 'P02', '2026-12-08', '14:00:00', '16:04:00', 70000),
+('SC11', 'M02', 'P02', '2026-12-09', '10:15:00', '12:19:00', 70000),
+
+('SC12', 'M03', 'P03', '2026-12-08', '15:30:00', '17:53:00', 110000),
+('SC13', 'M03', 'P01', '2026-12-09', '20:00:00', '22:23:00', 90000);
+GO
+
+-- 4. Kiểm tra dữ liệu đã thêm
+SELECT sc.MaSuat, p.TenPhim, pc.TenPhong, sc.NgayChieu, sc.GioBatDau, sc.GioKetThuc, sc.GiaVe
+FROM dbo.SUATCHIEU sc
+JOIN dbo.Phim p ON sc.MaPhim = p.MaPhim
+JOIN dbo.PHONGCHIEU pc ON sc.MaPhong = pc.MaPhong
+ORDER BY sc.NgayChieu, sc.GioBatDau;
+GO

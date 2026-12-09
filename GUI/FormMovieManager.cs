@@ -22,7 +22,7 @@ namespace Cinema
         // Tầng truy xuất dữ liệu SQL Server
         private readonly MovieDAL _movieDal = new MovieDAL();
         private List<Movie> _currentMovies = new List<Movie>();
-        private readonly AdminSidebar _adminSidebar = new AdminSidebar(); // Đổi tên class nếu UserControl của bạn tên khác (vd: AdminSideBar)
+        private readonly AdminSidebar _sidebar = new AdminSidebar(); // Đổi tên class nếu UserControl của bạn tên khác (vd: AdminSideBar)
         private readonly Panel _pnlMainContent = new Panel();
 
         // Các control nhập liệu
@@ -68,8 +68,8 @@ namespace Cinema
             _pnlMainContent.AutoScroll = true;
 
             // 2. Cấu hình AdminSidebar bên trái
-            _adminSidebar.Dock = DockStyle.Left;
-            _adminSidebar.SetActiveItem("MOVIES");
+            _sidebar.Dock = DockStyle.Left;
+            _sidebar.SetActiveItem("MOVIES");
 
             // 3. Xây dựng 3 phần giao diện vào bên trong _pnlMainContent
             BuildHeaderBar();
@@ -77,17 +77,17 @@ namespace Cinema
             BuildGridSection();
 
             // 4. Add _pnlMainContent (Fill) TRƯỚC, Add _adminSidebar (Left) SAU CÙNG
-             _pnlMainContent.Dock = DockStyle.Fill;
-            _adminSidebar.Dock = DockStyle.Left;
+            _pnlMainContent.Dock = DockStyle.Fill;
+            _sidebar.Dock = DockStyle.Left;
 
             Controls.Add(_pnlMainContent); // Add Fill trước (nằm cuối mảng Controls)
-            Controls.Add(_adminSidebar);
-
+            Controls.Add(_sidebar);
+            _sidebar.MenuItemClicked += _sidebar_MenuItemClicked;
             ResumeLayout(true);
 
             LoadMovieGrid();
         }
-        
+
 
         private void BuildHeaderBar()
         {
@@ -651,6 +651,32 @@ namespace Cinema
             btn.Cursor = Cursors.Hand;
             btn.FlatAppearance.BorderSize = 0;
             parent.Controls.Add(btn);
+        }
+
+        private void _sidebar_MenuItemClicked(string key)
+        {
+            switch (key)
+            {
+                case "HOME":
+                    // Đang ở trang chủ -> làm mới lại danh sách phim
+
+                    break;
+
+                case "MOVIES":
+                    return;
+                case "SHOWTIMES":
+                    FormManagerScheadule frmscheadule = new FormManagerScheadule();
+                    frmscheadule.ShowDialog();
+                    this.Close();
+                    break;
+                case "THEATERS":
+                case "TICKETS":
+                case "USERS":
+                    MessageBox.Show($"Đang mở chức năng: {key} (Gắn form quản lý tương ứng của nhóm vào đây)",
+                        "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    _sidebar.SetActiveItem("HOME");
+                    break;
+            }
         }
     }
 }

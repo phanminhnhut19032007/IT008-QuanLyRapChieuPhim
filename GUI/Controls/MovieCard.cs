@@ -237,8 +237,8 @@ namespace Cinema.Controls
                         Button btnTime = new Button
                         {
                             Text = st.GioBatDau.ToString(@"hh\:mm"),
-                            Size = new Size(56, 28),
-                            Margin = new Padding(0, 0, 5, 5),
+                            Size = new Size(65, 28),
+                            Margin = new Padding(5, 0, 5, 5),
                             FlatStyle = FlatStyle.Flat,
                             BackColor = Color.Transparent,
                             Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
