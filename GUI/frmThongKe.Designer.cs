@@ -122,7 +122,7 @@ namespace QuanLyRapChieuPhim.GUI
             cboKieuThongKe.DropDownStyle = ComboBoxStyle.DropDownList;
             cboKieuThongKe.Font = new Font("Segoe UI", 9.5F);
             cboKieuThongKe.FormattingEnabled = true;
-            cboKieuThongKe.Items.AddRange(new object[] { "Theo ngày", "Theo tháng", "Theo năm" });
+            cboKieuThongKe.Items.AddRange(new object[] { "Theo tháng", "Theo năm" });
             cboKieuThongKe.Location = new Point(836, 35);
             cboKieuThongKe.Name = "cboKieuThongKe";
             cboKieuThongKe.Size = new Size(170, 29);
@@ -348,8 +348,10 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             chartDoanhThu.BorderlineDashStyle = ChartDashStyle.Solid;
             chartDoanhThu.BorderlineWidth = 0;
+            chartDoanhThu.DataSource = null;
             chartArea1.AxisX.LabelStyle.Font = new Font("Segoe UI", 9F);
             chartArea1.AxisX.LabelStyle.ForeColor = Color.FromArgb(90, 90, 105);
+            chartArea1.AxisX.Interval = 1D;
             chartArea1.AxisX.MajorGrid.Enabled = false;
             chartArea1.AxisX.MajorTickMark.Enabled = false;
             chartArea1.AxisY.LabelStyle.Font = new Font("Segoe UI", 9F);
@@ -364,8 +366,12 @@ namespace QuanLyRapChieuPhim.GUI
             chartDoanhThu.Location = new Point(16, 46);
             chartDoanhThu.Name = "chartDoanhThu";
             series1.ChartArea = "ChartAreaDoanhThu";
+            series1.ChartType = SeriesChartType.Column;
             series1.Color = Color.FromArgb(52, 86, 175);
             series1.Name = "DoanhThu";
+            series1.IsXValueIndexed = true;
+            series1.XValueType = ChartValueType.Int32;
+            series1.YValueType = ChartValueType.Double;
             chartDoanhThu.Series.Add(series1);
             chartDoanhThu.Size = new Size(784, 375);
             chartDoanhThu.TabIndex = 1;
@@ -403,6 +409,7 @@ namespace QuanLyRapChieuPhim.GUI
             dgvThongKe.AllowUserToAddRows = false;
             dgvThongKe.AllowUserToDeleteRows = false;
             dgvThongKe.AllowUserToResizeRows = false;
+            dgvThongKe.AutoGenerateColumns = false;
             dataGridViewCellStyle1.BackColor = Color.FromArgb(247, 246, 250);
             dgvThongKe.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
             dgvThongKe.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
@@ -476,7 +483,7 @@ namespace QuanLyRapChieuPhim.GUI
             lblTableTitle.Name = "lblTableTitle";
             lblTableTitle.Size = new Size(351, 34);
             lblTableTitle.TabIndex = 0;
-            lblTableTitle.Text = "CHI TIẾT DOANH THU";
+            lblTableTitle.Text = "CHI TIẾT DOANH THU THEO NGÀY";
             lblTableTitle.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // frmThongKe

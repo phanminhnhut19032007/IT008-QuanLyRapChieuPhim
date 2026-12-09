@@ -1,4 +1,6 @@
-﻿using QuanLyRapChieuPhim.Properties;
+﻿using QuanLyRapChieuPhim.BUS;
+using QuanLyRapChieuPhim.DTO;
+using QuanLyRapChieuPhim.Properties;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -11,6 +13,9 @@ namespace QuanLyRapChieuPhim.GUI
     {
         // Biến lưu phần trăm tiến độ (từ 0.0f đến 1.0f)
         private float tyLeDiem = 0f;
+        private readonly ChiTietVeBUS chiTietVeBUS = new ChiTietVeBUS();
+        private readonly KhachHangBUS khachHangBUS = new KhachHangBUS();
+        private readonly TaiKhoanBUS taiKhoanBUS = new TaiKhoanBUS();
         public frmLichSuVe()
         {
             InitializeComponent();
@@ -22,7 +27,6 @@ namespace QuanLyRapChieuPhim.GUI
             BatDoubleBuffer(panel2);
             BatDoubleBuffer(panel5);
             BatDoubleBuffer(panel6);
-            CapNhatTichDiem(3800); // Ví dụ: cập nhật điểm hiện tại là 
         }
 
         private void BatDoubleBuffer(Control ctrl)
@@ -31,10 +35,144 @@ namespace QuanLyRapChieuPhim.GUI
                 BindingFlags.SetProperty | BindingFlags.Instance | BindingFlags.NonPublic,
                 null, ctrl, new object[] { true });
         }
+        private void HienThiDanhSachChiTietVe()
+        {
+            try
+            {
+                if (!Session.MaKH.HasValue)
+                {
+                    dataGridView1.DataSource = new System.Collections.Generic.List<ChiTietVeDTO>();
+                    MessageBox.Show(
+                        "Không tìm thấy mã khách hàng trong phiên đăng nhập. Vui lòng đăng nhập lại để xem lịch sử vé.",
+                        "Thiếu thông tin khách hàng",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    return;
+                }
+
+                dataGridView1.DataSource = chiTietVeBUS.LayDanhSachChiTietVe(Session.MaKH.Value);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi khi hiển thị danh sách chi tiết vé: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void HienThiThongTinCaNhan()
+        {
+            if (!Session.MaKH.HasValue)
+                return;
+
+            try
+            {
+                KhachHangDTO? khachHang = khachHangBUS.LayThongTinCaNhan(Session.MaKH.Value);
+                if (khachHang == null)
+                {
+                    MessageBox.Show("Không tìm thấy thông tin khách hàng.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                label1.Text = Session.TenDangNhap ?? khachHang.TenDangNhap;
+                textBox1.Text = khachHang.HoTen;
+                dtpNgaySinh.Value = khachHang.NgaySinh ?? DateTime.Today;
+                textBox3.Text = khachHang.SoDienThoai;
+                textBox4.Text = khachHang.Email;
+                CapNhatTichDiem(khachHang.DiemTichLuy);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi khi tải thông tin cá nhân: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void button1_Click(object? sender, EventArgs e)
+        {
+            if (!Session.MaKH.HasValue)
+            {
+                MessageBox.Show("Không tìm thấy mã khách hàng trong phiên đăng nhập.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            DateTime? ngaySinh = dtpNgaySinh.Value.Date;
+
+            KhachHangDTO khachHang = new KhachHangDTO
+            {
+                MaKH = Session.MaKH.Value,
+                HoTen = textBox1.Text,
+                NgaySinh = ngaySinh,
+                SoDienThoai = textBox3.Text,
+                Email = textBox4.Text
+            };
+
+            button1.Enabled = false;
+            try
+            {
+                khachHangBUS.CapNhatThongTinCaNhan(khachHang);
+                textBox1.Text = khachHang.HoTen.Trim();
+                dtpNgaySinh.Value = ngaySinh.Value;
+                textBox3.Text = khachHang.SoDienThoai.Trim();
+                textBox4.Text = khachHang.Email.Trim();
+                MessageBox.Show("Đã lưu thông tin cá nhân.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Thông tin chưa hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Không thể lưu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi khi lưu thông tin: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                button1.Enabled = true;
+            }
+        }
+
+        private void button2_Click(object? sender, EventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(Session.TenDangNhap))
+            {
+                MessageBox.Show("Không tìm thấy tài khoản trong phiên đăng nhập.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            button2.Enabled = false;
+            try
+            {
+                taiKhoanBUS.DoiMatKhau(Session.TenDangNhap, textBox5.Text, textBox6.Text, textBox7.Text);
+                textBox5.Clear();
+                textBox6.Clear();
+                textBox7.Clear();
+                MessageBox.Show("Đổi mật khẩu thành công.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show(ex.Message, "Thông tin chưa hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Không thể đổi mật khẩu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Lỗi khi đổi mật khẩu: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                button2.Enabled = true;
+            }
+        }
 
         private void frmLichSuVe_Load(object sender, EventArgs e)
         {
             ChonTabMenu(label5); // Mặc định chọn tab "Thông tin cá nhân"
+            label1.Text = Session.TenDangNhap ?? string.Empty;
+            HienThiThongTinCaNhan();
+            HienThiDanhSachChiTietVe();
         }
 
         private void panel2_Paint(object sender, PaintEventArgs e)
@@ -188,7 +326,7 @@ namespace QuanLyRapChieuPhim.GUI
             dataGridView1.Visible = true;
 
         }
-
+        
 
     }
 }

@@ -47,6 +47,7 @@
             DiemTichLuy = new DataGridViewTextBoxColumn();
             TrangThai = new DataGridViewTextBoxColumn();
             pnlChiTiet = new Panel();
+            button1 = new Button();
             lblTieuDeChiTiet = new Label();
             lblMaKH = new Label();
             txtMaKH = new TextBox();
@@ -58,10 +59,8 @@
             txtEmail = new TextBox();
             lblDiemTichLuy = new Label();
             txtDiemTichLuy = new TextBox();
-            btnCapNhatDiem = new Button();
             pnlPhanCach = new Panel();
             lblTrangThaiTK = new Label();
-            btnKhoaMoTK = new Button();
             pictureBox1 = new PictureBox();
             pnlTop.SuspendLayout();
             pnlDanhSach.SuspendLayout();
@@ -113,10 +112,11 @@
             txtTimKiemSDT.Font = new Font("Segoe UI", 10.5F);
             txtTimKiemSDT.Location = new Point(206, 25);
             txtTimKiemSDT.Margin = new Padding(3, 4, 3, 4);
+            txtTimKiemSDT.MaxLength = 100;
             txtTimKiemSDT.Name = "txtTimKiemSDT";
             txtTimKiemSDT.Size = new Size(342, 31);
             txtTimKiemSDT.TabIndex = 1;
-            txtTimKiemSDT.TextChanged += txtTimKiemSDT_TextChanged;
+            txtTimKiemSDT.KeyDown += txtTimKiemSDT_KeyDown;
             // 
             // lblLocTrangThai
             // 
@@ -177,6 +177,7 @@
             dgvKhachHang.AllowUserToResizeRows = false;
             dataGridViewCellStyle1.BackColor = Color.FromArgb(247, 246, 250);
             dgvKhachHang.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
+            dgvKhachHang.AutoGenerateColumns = false;
             dgvKhachHang.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvKhachHang.BackgroundColor = Color.White;
             dgvKhachHang.BorderStyle = BorderStyle.None;
@@ -192,7 +193,6 @@
             dgvKhachHang.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle2;
             dgvKhachHang.ColumnHeadersHeight = 40;
             dgvKhachHang.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgvKhachHang.Columns.AddRange(new DataGridViewColumn[] { MaKH, HoTen, SDT, Email, DiemTichLuy, TrangThai });
             dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle3.BackColor = Color.White;
             dataGridViewCellStyle3.Font = new Font("Segoe UI", 9.5F);
@@ -207,6 +207,7 @@
             dgvKhachHang.Location = new Point(16, 19);
             dgvKhachHang.Margin = new Padding(3, 4, 3, 4);
             dgvKhachHang.Name = "dgvKhachHang";
+            dgvKhachHang.Columns.AddRange(new DataGridViewColumn[] { MaKH, HoTen, SDT, Email, DiemTichLuy, TrangThai });
             dgvKhachHang.ReadOnly = true;
             dgvKhachHang.RowHeadersVisible = false;
             dgvKhachHang.RowHeadersWidth = 51;
@@ -218,49 +219,56 @@
             // 
             // MaKH
             // 
+            MaKH.DataPropertyName = "MaKH";
             MaKH.HeaderText = "Mã KH";
-            MaKH.MinimumWidth = 6;
             MaKH.Name = "MaKH";
             MaKH.ReadOnly = true;
+            MaKH.FillWeight = 12F;
             // 
             // HoTen
             // 
+            HoTen.DataPropertyName = "HoTen";
             HoTen.HeaderText = "Họ và tên";
-            HoTen.MinimumWidth = 6;
             HoTen.Name = "HoTen";
             HoTen.ReadOnly = true;
+            HoTen.FillWeight = 24F;
             // 
             // SDT
             // 
+            SDT.DataPropertyName = "SoDienThoai";
             SDT.HeaderText = "Số điện thoại";
-            SDT.MinimumWidth = 6;
             SDT.Name = "SDT";
             SDT.ReadOnly = true;
+            SDT.FillWeight = 18F;
             // 
             // Email
             // 
+            Email.DataPropertyName = "Email";
             Email.HeaderText = "Email";
-            Email.MinimumWidth = 6;
             Email.Name = "Email";
             Email.ReadOnly = true;
+            Email.FillWeight = 25F;
             // 
             // DiemTichLuy
             // 
-            DiemTichLuy.HeaderText = "Điểm";
-            DiemTichLuy.MinimumWidth = 6;
+            DiemTichLuy.DataPropertyName = "DiemTichLuy";
+            DiemTichLuy.HeaderText = "Điểm tích lũy";
             DiemTichLuy.Name = "DiemTichLuy";
             DiemTichLuy.ReadOnly = true;
+            DiemTichLuy.FillWeight = 13F;
             // 
             // TrangThai
             // 
+            TrangThai.DataPropertyName = "TrangThai";
             TrangThai.HeaderText = "Trạng thái";
-            TrangThai.MinimumWidth = 6;
             TrangThai.Name = "TrangThai";
             TrangThai.ReadOnly = true;
+            TrangThai.FillWeight = 16F;
             // 
             // pnlChiTiet
             // 
             pnlChiTiet.BackColor = Color.White;
+            pnlChiTiet.Controls.Add(button1);
             pnlChiTiet.Controls.Add(lblTieuDeChiTiet);
             pnlChiTiet.Controls.Add(lblMaKH);
             pnlChiTiet.Controls.Add(txtMaKH);
@@ -272,16 +280,28 @@
             pnlChiTiet.Controls.Add(txtEmail);
             pnlChiTiet.Controls.Add(lblDiemTichLuy);
             pnlChiTiet.Controls.Add(txtDiemTichLuy);
-            pnlChiTiet.Controls.Add(btnCapNhatDiem);
             pnlChiTiet.Controls.Add(pnlPhanCach);
             pnlChiTiet.Controls.Add(lblTrangThaiTK);
-            pnlChiTiet.Controls.Add(btnKhoaMoTK);
             pnlChiTiet.Location = new Point(908, 204);
             pnlChiTiet.Margin = new Padding(3, 4, 3, 4);
             pnlChiTiet.Name = "pnlChiTiet";
             pnlChiTiet.Size = new Size(325, 439);
             pnlChiTiet.TabIndex = 0;
             pnlChiTiet.Paint += pnlCard_Paint;
+            // 
+            // button1
+            // 
+            button1.BackColor = Color.FromArgb(243, 234, 40);
+            button1.Font = new Font("Segoe UI", 10.2F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            button1.Enabled = false;
+            button1.ForeColor = Color.FromArgb(45, 22, 68);
+            button1.Location = new Point(23, 379);
+            button1.Name = "button1";
+            button1.Size = new Size(279, 48);
+            button1.TabIndex = 15;
+            button1.Text = "Khóa Tài Khoản";
+            button1.UseVisualStyleBackColor = false;
+            button1.Click += button1_Click;
             // 
             // lblTieuDeChiTiet
             // 
@@ -290,9 +310,9 @@
             lblTieuDeChiTiet.ForeColor = Color.FromArgb(45, 22, 68);
             lblTieuDeChiTiet.Location = new Point(23, 19);
             lblTieuDeChiTiet.Name = "lblTieuDeChiTiet";
-            lblTieuDeChiTiet.Size = new Size(246, 28);
+            lblTieuDeChiTiet.Size = new Size(210, 28);
             lblTieuDeChiTiet.TabIndex = 0;
-            lblTieuDeChiTiet.Text = "THÔNG TIN ĐIỀU CHỈNH";
+            lblTieuDeChiTiet.Text = "THÔNG TIN CHI TIẾT";
             // 
             // lblMaKH
             // 
@@ -317,7 +337,7 @@
             // 
             lblHoTen.AutoSize = true;
             lblHoTen.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblHoTen.Location = new Point(23, 132);
+            lblHoTen.Location = new Point(23, 119);
             lblHoTen.Name = "lblHoTen";
             lblHoTen.Size = new Size(76, 20);
             lblHoTen.TabIndex = 3;
@@ -325,7 +345,7 @@
             // 
             // txtHoTen
             // 
-            txtHoTen.Location = new Point(23, 156);
+            txtHoTen.Location = new Point(23, 143);
             txtHoTen.Margin = new Padding(3, 4, 3, 4);
             txtHoTen.Name = "txtHoTen";
             txtHoTen.ReadOnly = true;
@@ -336,7 +356,7 @@
             // 
             lblSDT.AutoSize = true;
             lblSDT.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblSDT.Location = new Point(23, 201);
+            lblSDT.Location = new Point(23, 175);
             lblSDT.Name = "lblSDT";
             lblSDT.Size = new Size(100, 20);
             lblSDT.TabIndex = 5;
@@ -344,7 +364,7 @@
             // 
             // txtSDT
             // 
-            txtSDT.Location = new Point(23, 225);
+            txtSDT.Location = new Point(23, 199);
             txtSDT.Margin = new Padding(3, 4, 3, 4);
             txtSDT.Name = "txtSDT";
             txtSDT.ReadOnly = true;
@@ -355,7 +375,7 @@
             // 
             lblEmail.AutoSize = true;
             lblEmail.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblEmail.Location = new Point(23, 270);
+            lblEmail.Location = new Point(23, 231);
             lblEmail.Name = "lblEmail";
             lblEmail.Size = new Size(47, 20);
             lblEmail.TabIndex = 7;
@@ -363,7 +383,7 @@
             // 
             // txtEmail
             // 
-            txtEmail.Location = new Point(23, 294);
+            txtEmail.Location = new Point(23, 255);
             txtEmail.Margin = new Padding(3, 4, 3, 4);
             txtEmail.Name = "txtEmail";
             txtEmail.ReadOnly = true;
@@ -374,7 +394,7 @@
             // 
             lblDiemTichLuy.AutoSize = true;
             lblDiemTichLuy.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblDiemTichLuy.Location = new Point(23, 350);
+            lblDiemTichLuy.Location = new Point(23, 288);
             lblDiemTichLuy.Name = "lblDiemTichLuy";
             lblDiemTichLuy.Size = new Size(101, 20);
             lblDiemTichLuy.TabIndex = 9;
@@ -382,62 +402,31 @@
             // 
             // txtDiemTichLuy
             // 
-            txtDiemTichLuy.Location = new Point(23, 377);
+            txtDiemTichLuy.Location = new Point(23, 312);
             txtDiemTichLuy.Margin = new Padding(3, 4, 3, 4);
             txtDiemTichLuy.Name = "txtDiemTichLuy";
+            txtDiemTichLuy.ReadOnly = true;
             txtDiemTichLuy.Size = new Size(134, 27);
             txtDiemTichLuy.TabIndex = 10;
-            // 
-            // btnCapNhatDiem
-            // 
-            btnCapNhatDiem.BackColor = Color.FromArgb(243, 234, 40);
-            btnCapNhatDiem.FlatAppearance.BorderSize = 0;
-            btnCapNhatDiem.FlatStyle = FlatStyle.Flat;
-            btnCapNhatDiem.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            btnCapNhatDiem.ForeColor = Color.Black;
-            btnCapNhatDiem.Location = new Point(163, 368);
-            btnCapNhatDiem.Margin = new Padding(3, 4, 3, 4);
-            btnCapNhatDiem.Name = "btnCapNhatDiem";
-            btnCapNhatDiem.Size = new Size(150, 43);
-            btnCapNhatDiem.TabIndex = 11;
-            btnCapNhatDiem.Text = "Cập nhật điểm";
-            btnCapNhatDiem.UseVisualStyleBackColor = false;
-            btnCapNhatDiem.Click += btnCapNhatDiem_Click;
             // 
             // pnlPhanCach
             // 
             pnlPhanCach.BackColor = Color.FromArgb(225, 225, 233);
-            pnlPhanCach.Location = new Point(23, 467);
+            pnlPhanCach.Location = new Point(23, 345);
             pnlPhanCach.Margin = new Padding(3, 4, 3, 4);
             pnlPhanCach.Name = "pnlPhanCach";
-            pnlPhanCach.Size = new Size(365, 1);
+            pnlPhanCach.Size = new Size(279, 1);
             pnlPhanCach.TabIndex = 12;
             // 
             // lblTrangThaiTK
             // 
             lblTrangThaiTK.AutoSize = true;
             lblTrangThaiTK.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblTrangThaiTK.Location = new Point(23, 504);
+            lblTrangThaiTK.Location = new Point(23, 351);
             lblTrangThaiTK.Name = "lblTrangThaiTK";
             lblTrangThaiTK.Size = new Size(149, 20);
             lblTrangThaiTK.TabIndex = 13;
             lblTrangThaiTK.Text = "Trạng thái tài khoản";
-            // 
-            // btnKhoaMoTK
-            // 
-            btnKhoaMoTK.BackColor = Color.Crimson;
-            btnKhoaMoTK.FlatAppearance.BorderSize = 0;
-            btnKhoaMoTK.FlatStyle = FlatStyle.Flat;
-            btnKhoaMoTK.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            btnKhoaMoTK.ForeColor = Color.White;
-            btnKhoaMoTK.Location = new Point(23, 543);
-            btnKhoaMoTK.Margin = new Padding(3, 4, 3, 4);
-            btnKhoaMoTK.Name = "btnKhoaMoTK";
-            btnKhoaMoTK.Size = new Size(365, 51);
-            btnKhoaMoTK.TabIndex = 14;
-            btnKhoaMoTK.Text = "Khóa tài khoản";
-            btnKhoaMoTK.UseVisualStyleBackColor = false;
-            btnKhoaMoTK.Click += btnKhoaMoTK_Click;
             // 
             // pictureBox1
             // 
@@ -506,13 +495,12 @@
         private TextBox txtEmail;
         private Label lblDiemTichLuy;
         private TextBox txtDiemTichLuy;
-        private Button btnCapNhatDiem;
         private Panel pnlPhanCach;
         private Label lblTrangThaiTK;
-        private Button btnKhoaMoTK;
 
         #endregion
 
         private PictureBox pictureBox1;
+        private Button button1;
     }
 }

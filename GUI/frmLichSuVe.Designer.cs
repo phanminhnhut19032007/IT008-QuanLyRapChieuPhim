@@ -46,7 +46,7 @@
             button1 = new Button();
             textBox4 = new TextBox();
             textBox3 = new TextBox();
-            textBox2 = new TextBox();
+            dtpNgaySinh = new DateTimePicker();
             textBox1 = new TextBox();
             label13 = new Label();
             label12 = new Label();
@@ -138,7 +138,7 @@
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle2.BackColor = SystemColors.Window;
             dataGridViewCellStyle2.Font = new Font("Segoe UI", 12F);
-            dataGridViewCellStyle2.ForeColor = Color.White;
+            dataGridViewCellStyle2.ForeColor = Color.FromArgb(45, 22, 68);
             dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(118, 62, 160);
             dataGridViewCellStyle2.SelectionForeColor = Color.FromArgb(243, 234, 40);
             dataGridViewCellStyle2.WrapMode = DataGridViewTriState.False;
@@ -178,25 +178,32 @@
             button2.TabIndex = 10;
             button2.Text = "Đổi mật khẩu";
             button2.UseVisualStyleBackColor = false;
+            button2.Click += button2_Click;
             // 
             // textBox7
             // 
             textBox7.Location = new Point(18, 314);
+            textBox7.MaxLength = 128;
             textBox7.Name = "textBox7";
+            textBox7.UseSystemPasswordChar = true;
             textBox7.Size = new Size(778, 34);
             textBox7.TabIndex = 15;
             // 
             // textBox6
             // 
             textBox6.Location = new Point(18, 219);
+            textBox6.MaxLength = 128;
             textBox6.Name = "textBox6";
+            textBox6.UseSystemPasswordChar = true;
             textBox6.Size = new Size(778, 34);
             textBox6.TabIndex = 14;
             // 
             // textBox5
             // 
             textBox5.Location = new Point(18, 124);
+            textBox5.MaxLength = 128;
             textBox5.Name = "textBox5";
+            textBox5.UseSystemPasswordChar = true;
             textBox5.Size = new Size(778, 34);
             textBox5.TabIndex = 13;
             // 
@@ -243,7 +250,7 @@
             panel5.Controls.Add(button1);
             panel5.Controls.Add(textBox4);
             panel5.Controls.Add(textBox3);
-            panel5.Controls.Add(textBox2);
+            panel5.Controls.Add(dtpNgaySinh);
             panel5.Controls.Add(textBox1);
             panel5.Controls.Add(label13);
             panel5.Controls.Add(label12);
@@ -265,6 +272,7 @@
             button1.TabIndex = 9;
             button1.Text = "Lưu thông tin";
             button1.UseVisualStyleBackColor = false;
+            button1.Click += button1_Click;
             // 
             // textBox4
             // 
@@ -280,12 +288,15 @@
             textBox3.Size = new Size(380, 34);
             textBox3.TabIndex = 7;
             // 
-            // textBox2
+            // dtpNgaySinh
             // 
-            textBox2.Location = new Point(416, 124);
-            textBox2.Name = "textBox2";
-            textBox2.Size = new Size(380, 34);
-            textBox2.TabIndex = 6;
+            dtpNgaySinh.CustomFormat = "dd/MM/yyyy";
+            dtpNgaySinh.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
+            dtpNgaySinh.Format = DateTimePickerFormat.Custom;
+            dtpNgaySinh.Location = new Point(416, 124);
+            dtpNgaySinh.Name = "dtpNgaySinh";
+            dtpNgaySinh.Size = new Size(380, 30);
+            dtpNgaySinh.TabIndex = 6;
             // 
             // textBox1
             // 
@@ -505,11 +516,11 @@
             // 
             // label1
             // 
-            label1.AutoSize = true;
+            label1.AutoEllipsis = true;
             label1.BackColor = Color.Transparent;
             label1.Location = new Point(68, 18);
             label1.Name = "label1";
-            label1.Size = new Size(65, 28);
+            label1.Size = new Size(150, 28);
             label1.TabIndex = 1;
             label1.Text = "label1";
             // 
@@ -555,6 +566,7 @@
             NgayMuaVe.MinimumWidth = 6;
             NgayMuaVe.Name = "NgayMuaVe";
             NgayMuaVe.ReadOnly = true;
+            NgayMuaVe.DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy HH:mm" };
             // 
             // ThoiGianChieu
             // 
@@ -563,6 +575,7 @@
             ThoiGianChieu.MinimumWidth = 6;
             ThoiGianChieu.Name = "ThoiGianChieu";
             ThoiGianChieu.ReadOnly = true;
+            ThoiGianChieu.DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy HH:mm" };
             // 
             // GiaVe
             // 
@@ -571,6 +584,7 @@
             GiaVe.MinimumWidth = 6;
             GiaVe.Name = "GiaVe";
             GiaVe.ReadOnly = true;
+            GiaVe.DefaultCellStyle = new DataGridViewCellStyle { Format = "N0" };
             // 
             // TrangThai
             // 
@@ -635,7 +649,7 @@
         private Label label10;
         private TextBox textBox4;
         private TextBox textBox3;
-        private TextBox textBox2;
+        private DateTimePicker dtpNgaySinh;
         private TextBox textBox1;
         private Label label13;
         private Button button1;

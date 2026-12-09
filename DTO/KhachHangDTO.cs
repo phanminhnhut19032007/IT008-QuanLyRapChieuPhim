@@ -8,10 +8,12 @@ namespace QuanLyRapChieuPhim.DTO
     {
         public int MaKH { get; set; }
         public string HoTen { get; set; }
+        public DateTime? NgaySinh { get; set; }
         public string SoDienThoai { get; set; }
         public string Email { get; set; }
         public int DiemTichLuy { get; set; }
         public string TenDangNhap { get; set; }
+        public string TrangThai { get; set; }
 
         // Thuộc tính mở rộng (JOIN từ bảng TaiKhoan) dùng cho frmKhachHang
         public bool TrangThaiTaiKhoan { get; set; }

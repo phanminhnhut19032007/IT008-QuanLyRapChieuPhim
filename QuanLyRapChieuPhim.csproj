@@ -9,11 +9,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="BUS\" />
-    <Folder Include="DAL\" />
-  </ItemGroup>
-
-  <ItemGroup>
     <None Include=".github\copilot-instructions.md" />
   </ItemGroup>
 

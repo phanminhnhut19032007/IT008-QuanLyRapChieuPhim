@@ -1,4 +1,5 @@
 using QuanLyRapChieuPhim.GUI;
+using QuanLyRapChieuPhim.DTO;
 
 namespace QuanLyRapChieuPhim
 {
@@ -13,7 +14,18 @@ namespace QuanLyRapChieuPhim
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            Application.Run(new frmLichSuVe());
+            using (frmDangNhap frmDangNhap = new frmDangNhap())
+            {
+                if (frmDangNhap.ShowDialog() == DialogResult.OK)
+                {
+                    if (string.Equals(Session.Quyen, "Admin", StringComparison.Ordinal))
+                        Application.Run(new frmThongKe());
+                    else if (string.Equals(Session.Quyen, "KhachHang", StringComparison.Ordinal))
+                        Application.Run(new frmLichSuVe());
+                }
+            }
+
+            Session.Clear();
         }
     }
 }
