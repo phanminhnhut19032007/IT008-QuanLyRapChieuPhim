@@ -129,9 +129,10 @@ namespace QuanLyRapChieuPhim.GUI
                         Session.MaKH
                     );
 
-                    // 5. Mở trang chủ của Kha
-                    using (var frm = new Cinema.GUI.Forms.SqlServer
-                        .frmMenuSqlServer(sessionKha))
+                    // Mở trang chủ tương ứng với quyền tài khoản
+                    using (Form frm = sessionKha.IsAdmin
+                        ? new Cinema.GUI.Forms.SqlServer.frmMenuSqlServer(sessionKha)
+                        : new Cinema.MainForm(sessionKha))
                     {
                         this.Hide();
                         frm.ShowDialog();

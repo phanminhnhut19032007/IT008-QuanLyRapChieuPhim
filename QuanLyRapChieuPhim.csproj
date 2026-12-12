@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="QRCoder" Version="1.7.0" />
     <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
     <PackageReference Include="WinForms.DataVisualization" Version="1.10.2" />
@@ -38,5 +39,10 @@
 
 	<ItemGroup>
 		<EmbeddedResource Include="GUI\Kha\Resources\Snacks\*.png" LogicalName="Cinema.GUI.Resources.Snacks.%(Filename)%(Extension)" />
+	</ItemGroup>
+	<ItemGroup>
+		<None Update="GUI\recourse\**\*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
 	</ItemGroup>
 </Project>

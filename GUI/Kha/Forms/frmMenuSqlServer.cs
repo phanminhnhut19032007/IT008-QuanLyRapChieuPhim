@@ -48,6 +48,10 @@ public sealed partial class frmMenuSqlServer : CinemaForm
         // Bổ sung chức năng của Nhân
         if (session.IsAdmin)
         {
+
+            ThemNutMenu(flpQuanTri, "Quản lý phim",
+              () => ShowPage(new Cinema.MovieManagerForm()));
+
             ThemNutMenu(flpQuanTri, "Quản lý khách hàng",
                 () => ShowPage(new frmKhachHang()));
 
@@ -56,7 +60,20 @@ public sealed partial class frmMenuSqlServer : CinemaForm
         }
         else
         {
-            ThemNutMenu(flpKhachHang, "Hồ sơ cá nhân",  MoHoSoCaNhan);
+            ThemNutMenu(flpKhachHang, "Danh sách phim", MoDanhSachPhim);
+
+            ThemNutMenu(flpKhachHang, "Hồ sơ cá nhân",
+                MoHoSoCaNhan);
+        }
+    }
+    private void MoDanhSachPhim()
+    {
+        using var frm = new Cinema.MainForm(_session);
+
+        if (frm.ShowDialog(this) == DialogResult.Retry)
+        {
+            this.DialogResult = DialogResult.Retry;
+            this.Close();
         }
     }
 

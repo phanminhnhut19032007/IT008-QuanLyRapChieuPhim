@@ -636,7 +636,37 @@ BEGIN
 END;
 GO
 
+-- Bổ sung quốc gia sản xuất phim
+IF COL_LENGTH('dbo.Phim', 'QuocGia') IS NULL
+BEGIN
+    ALTER TABLE dbo.Phim
+    ADD QuocGia NVARCHAR(50) NULL;
+END;
+GO
 
+-- Bổ sung phân loại độ tuổi
+IF COL_LENGTH('dbo.Phim', 'DoTuoi') IS NULL
+BEGIN
+    ALTER TABLE dbo.Phim
+    ADD DoTuoi VARCHAR(10) NULL;
+END;
+GO
+
+-- Bổ sung đường dẫn Trailer
+IF COL_LENGTH('dbo.Phim', 'Trailer') IS NULL
+BEGIN
+    ALTER TABLE dbo.Phim
+    ADD Trailer NVARCHAR(500) NULL;
+END;
+GO
+
+-- Bổ sung nội dung mô tả phim
+IF COL_LENGTH('dbo.Phim', 'MoTa') IS NULL
+BEGIN
+    ALTER TABLE dbo.Phim
+    ADD MoTa NVARCHAR(MAX) NULL;
+END;
+GO
 
 
 
