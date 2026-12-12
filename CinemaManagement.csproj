@@ -1,0 +1,89 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>CinemaManagement</AssemblyName>
+    <RootNamespace>Cinema</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.7.0" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.6" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="GUI\Resources\Snacks\*.png" LogicalName="Cinema.GUI.Resources.Snacks.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="GUI\Forms\frmPhongChieu.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmPhongChieu.Designer.cs">
+      <DependentUpon>frmPhongChieu.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Forms\frmBanVe.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmBanVe.Designer.cs">
+      <DependentUpon>frmBanVe.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Forms\frmDichVu.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmDichVu.Designer.cs">
+      <DependentUpon>frmDichVu.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Controls\ucDongDichVu.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="GUI\Controls\ucDongDichVu.Designer.cs">
+      <DependentUpon>ucDongDichVu.cs</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="GUI\Forms\frmChinhSuaSuatChieu.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmChinhSuaSuatChieu.Designer.cs">
+      <DependentUpon>frmChinhSuaSuatChieu.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Forms\frmDangNhap.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmDangNhap.Designer.cs">
+      <DependentUpon>frmDangNhap.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Forms\frmInVe.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmInVe.Designer.cs">
+      <DependentUpon>frmInVe.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Forms\frmLichChieu.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmLichChieu.Designer.cs">
+      <DependentUpon>frmLichChieu.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Forms\frmMenuSqlServer.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmMenuSqlServer.Designer.cs">
+      <DependentUpon>frmMenuSqlServer.cs</DependentUpon>
+    </Compile>
+    <Compile Update="GUI\Forms\frmVeCuaToi.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="GUI\Forms\frmVeCuaToi.Designer.cs">
+      <DependentUpon>frmVeCuaToi.cs</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+</Project>

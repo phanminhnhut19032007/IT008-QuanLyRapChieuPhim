@@ -1,20 +1,33 @@
-using Cinema.GUI.Forms.Admin;
+using Cinema.BUS.SqlServer;
+using Cinema.GUI.Forms.SqlServer;
 
+namespace Cinema.GUI;
 
-namespace QuanLyRapChieuPhim
+internal static class Program
 {
-    internal static class Program
+    [STAThread]
+    private static void Main()
     {
-        /// <summary>
-        ///  The main entry point for the application.
-        /// </summary>
-        [STAThread]
-        static void Main()
+        ApplicationConfiguration.Initialize();
+        var connectionString = Environment.GetEnvironmentVariable("CINEMA_SQL_CONNECTION_STRING");
+        if (string.IsNullOrWhiteSpace(connectionString))
         {
-            // To customize application configuration such as set high DPI settings or default font,
-            // see https://aka.ms/applicationconfiguration.
-            ApplicationConfiguration.Initialize();
-            Application.Run(new frmRoomSeats());
+            MessageBox.Show("Hãy đặt biến môi trường CINEMA_SQL_CONNECTION_STRING để kết nối CinemaDB.",
+                "CinemaManagement", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var application = new CinemaSqlBUS(connectionString);
+        while (true)
+        {
+            using var login = new frmDangNhap(application);
+            if (login.ShowDialog() != DialogResult.OK || login.Session is not { } session)
+                return;
+
+            using var menu = new frmMenuSqlServer(session);
+            menu.ShowDialog();
+            if (menu.DialogResult != DialogResult.Retry)
+                return;
         }
     }
 }
