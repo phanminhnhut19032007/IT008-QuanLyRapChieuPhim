@@ -1,0 +1,104 @@
+using System.Globalization;
+using Cinema.DAL.SqlServer;
+using Cinema.DTO.SqlServer;
+
+namespace Cinema.BUS.SqlServer;
+
+public sealed class PhongChieuBUS
+{
+    private readonly PhongChieuDAL _rooms;
+
+    internal PhongChieuBUS(SqlCinemaDatabase database) => _rooms = new(database);
+
+    public List<CinemaRoomDTO> GetAll() => _rooms.GetAll();
+
+    public void Save(int roomId, string name, string status)
+    {
+        name = name.Trim();
+        if (roomId < 0 || name.Length is < 1 or > 50)
+            throw new ArgumentException("Tên phòng phải có từ 1 đến 50 ký tự.");
+        if (status is not ("Hoạt động" or "Bảo trì"))
+            throw new ArgumentException("Trạng thái phòng không hợp lệ.");
+        if (SqlCinemaDatabase.WithMessage(() => _rooms.Save(roomId, name, status)) == 0)
+            throw new InvalidOperationException("Phòng không còn tồn tại.");
+    }
+
+    public List<CinemaSeatDTO> GetSeats(int roomId) => SeatOrder.Sort(_rooms.GetSeats(roomId));
+
+    public void CreateLayout(int roomId, int rows, int columns, int lastVipRows, decimal vipSurcharge)
+    {
+        if (roomId <= 0)
+            throw new ArgumentException("Chọn phòng trước khi lưu sơ đồ.");
+
+        var seats = BuildLayout(rows, columns, lastVipRows, vipSurcharge, zeroPadded: false);
+        if (!SqlCinemaDatabase.WithMessage(() => _rooms.CreateLayout(roomId, seats)))
+            throw new InvalidOperationException("Phòng đã có sơ đồ hoặc không còn tồn tại. Hãy tải lại.");
+    }
+
+    public List<CinemaSeatDTO> PreviewLayout(int rows, int columns, int lastVipRows, decimal vipSurcharge) =>
+        BuildLayout(rows, columns, lastVipRows, vipSurcharge);
+
+    public void SaveLayout(int roomId, IReadOnlyList<CinemaSeatDTO> current,
+        int rows, int columns, int lastVipRows, decimal vipSurcharge)
+    {
+        if (roomId <= 0)
+            throw new ArgumentException("Chọn phòng trước khi lưu sơ đồ.");
+
+        var seats = BuildLayout(rows, columns, lastVipRows, vipSurcharge);
+        var byPosition = new Dictionary<(int Row, int Column), CinemaSeatDTO>();
+        foreach (var seat in current)
+        {
+            if (CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int column)
+                && !byPosition.TryAdd((row, column), seat))
+                throw new InvalidOperationException($"Phòng có nhiều ghế cùng vị trí {CinemaSeatCode.Display(seat.Name)}.");
+        }
+
+        foreach (var seat in seats)
+        {
+            CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int column);
+            if (byPosition.TryGetValue((row, column), out var existing))
+            {
+                seat.Id = existing.Id;
+                seat.Name = existing.Name;
+            }
+        }
+
+        SqlCinemaDatabase.WithMessage(() => _rooms.SaveLayout(roomId, current, seats));
+    }
+
+    private static List<CinemaSeatDTO> BuildLayout(int rows, int columns, int lastVipRows, decimal vipSurcharge, bool zeroPadded = true)
+    {
+        if (rows is < 1 or > CinemaSeatCode.MaxRows || columns is < 1 or > CinemaSeatCode.MaxSeatsPerRow)
+            throw new ArgumentException($"Chọn 1–{CinemaSeatCode.MaxRows} hàng và 1–{CinemaSeatCode.MaxSeatsPerRow} ghế mỗi hàng.");
+        if (lastVipRows < 0 || lastVipRows > rows)
+            throw new ArgumentException("Số hàng VIP phải nằm trong số hàng của phòng.");
+        CinemaValidation.CheckMoney(vipSurcharge, 0, "Phụ thu");
+        if (lastVipRows == 0 && vipSurcharge != 0)
+            throw new ArgumentException("Chỉ nhập phụ thu khi có hàng VIP.");
+
+        var seats = new List<CinemaSeatDTO>(rows * columns);
+        for (int row = 1; row <= rows; row++)
+        {
+            bool vip = row > rows - lastVipRows;
+            for (int column = 1; column <= columns; column++)
+                seats.Add(new CinemaSeatDTO
+                {
+                    Name = zeroPadded ? CinemaSeatCode.Format(row, column)
+                        : (char)('A' + row - 1) + column.ToString(CultureInfo.InvariantCulture),
+                    Type = vip ? "VIP" : "Thường",
+                    Surcharge = vip ? vipSurcharge : 0
+                });
+        }
+        return seats;
+    }
+}
+
+internal static class SeatOrder
+{
+    internal static List<CinemaSeatDTO> Sort(IEnumerable<CinemaSeatDTO> seats) => seats
+        .OrderBy(seat => Row(seat.Name), StringComparer.OrdinalIgnoreCase)
+        .ThenBy(seat => int.TryParse(seat.Name.AsSpan(Row(seat.Name).Length), out int column) ? column : int.MaxValue)
+        .ThenBy(seat => seat.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    internal static string Row(string name) => new(name.TakeWhile(char.IsLetter).ToArray());
+}

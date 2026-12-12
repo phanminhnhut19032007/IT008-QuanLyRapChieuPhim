@@ -1,0 +1,188 @@
+﻿using QuanLyRapChieuPhim.BUS;
+using QuanLyRapChieuPhim.DTO;
+using QuanLyRapChieuPhim.GUI.auth;
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using QuanLyRapChieuPhim.DAL;
+using Cinema.DAL.SqlServer;
+using Cinema.BUS.SqlServer;
+
+namespace QuanLyRapChieuPhim.GUI
+{
+    public partial class frmDangNhap : Form
+    {
+        public frmDangNhap()
+        {
+            InitializeComponent();
+            KhoiTaoGiaoDienDangNhap();
+
+            // Gán phím Enter cho nút Đăng nhập và ESC cho nút Hủy/Thoát
+            this.AcceptButton = btnDangNhap;
+            this.CancelButton = btnHuy;
+            this.FormBorderStyle = FormBorderStyle.FixedSingle;
+            this.MaximizeBox = false;
+            this.MinimizeBox = true;
+            this.StartPosition = FormStartPosition.CenterScreen;
+            this.WindowState = FormWindowState.Normal;
+
+            this.AcceptButton = btnDangNhap;
+            this.CancelButton = btnHuy;
+        }
+
+        private void KhoiTaoGiaoDienDangNhap()
+        {
+            //  Bo góc panel đăng nhập chính
+            if (pblDangNhap != null)
+            {
+                pblDangNhap.Resize += (s, e) => effuiux.BoGocControl(pblDangNhap, 24);
+                effuiux.BoGocControl(pblDangNhap, 24);
+            }
+
+            // Cắt tròn khung PictureBox chứa GIF và vẽ viền đỏ
+            if (picGif != null)
+            {
+                picGif.SizeMode = PictureBoxSizeMode.StretchImage;
+                effuiux.BoTronControl(picGif);
+                picGif.Paint += (s, e) =>
+                {
+                    effuiux.VeVienTron(e.Graphics, picGif.Width, picGif.Height, Color.FromArgb(220, 53, 69), 2f);
+                };
+            }
+            if (tb1 != null)
+            {
+                tb1.Resize += (s, e) => effuiux.BoGocControl(tb1, 4);
+                effuiux.BoGocControl(tb1, 4);
+            }
+            if (tb2 != null)
+            {
+                tb2.Resize += (s, e) => effuiux.BoGocControl(tb2, 4);
+                effuiux.BoGocControl(tb2, 4);
+            }
+            if(btnDangNhap != null)
+            {
+                btnDangNhap.Resize += (s, e) => effuiux.BoGocControl(btnDangNhap, 18);
+                effuiux.BoGocControl(btnDangNhap, 18);
+            }
+            if(btnHuy != null)
+            {
+                btnHuy.Resize += (s, e) => effuiux.BoGocControl(btnHuy, 18);
+                effuiux.BoGocControl(btnHuy, 18);
+            }
+
+
+        }
+
+        private void btnDangNhap_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                string tenDangNhap = tb1.Text.Trim();
+                string matKhau = tb2.Text;
+
+                // 1. Kiểm tra tên đăng nhập
+                if (string.IsNullOrWhiteSpace(tenDangNhap))
+                {
+                    MessageBox.Show("Vui lòng nhập tên đăng nhập!");
+                    tb1.Focus();
+                    return;
+                }
+
+                // 2. Kiểm tra mật khẩu
+                if (string.IsNullOrWhiteSpace(matKhau))
+                {
+                    MessageBox.Show("Vui lòng nhập mật khẩu!");
+                    tb2.Focus();
+                    return;
+                }
+
+                // 3. Xác thực tài khoản bằng BUS của Nhựt
+                var (thanhCong, thongBao, tk) =
+                    TaiKhoanBUS.Instance.XuLyDangNhap(
+                        tenDangNhap, matKhau);
+
+                if (!thanhCong)
+                {
+                    MessageBox.Show(thongBao, "Đăng nhập thất bại",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+
+                    tb2.SelectAll();
+                    tb2.Focus();
+                    return;
+                }
+
+                // 4. Đăng nhập thành công
+                try
+                {
+                    // Lấy chuỗi kết nối từ App.config
+                    string connectionString =
+                        DataProvider.Instance.GetConnectionString();
+
+                    var database = new SqlCinemaDatabase(
+                        connectionString);
+
+                    // Chuyển thông tin Session sang Backend của Kha
+                    var sessionKha = new CinemaSession(
+                        database,
+                        Session.Quyen == "Admin",
+                        Session.MaKH
+                    );
+
+                    // 5. Mở trang chủ của Kha
+                    using (var frm = new Cinema.GUI.Forms.SqlServer
+                        .frmMenuSqlServer(sessionKha))
+                    {
+                        this.Hide();
+                        frm.ShowDialog();
+                    }
+                }
+                finally
+                {
+                    // 6. Xóa phiên khi đóng trang chủ
+                    Session.Clear();
+                    tb2.Clear();
+                    this.Show();
+                    tb1.Focus();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Đã xảy ra lỗi: {ex.Message}",
+                    "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void btnHuy_Click(object sender, EventArgs e)
+        {
+            // Xác nhận thoát ứng dụng
+            DialogResult dr = MessageBox.Show("Bạn có muốn thoát ứng dụng không?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (dr == DialogResult.Yes)
+            {
+                Application.Exit();
+            }
+        }
+
+
+        private void llbTaoTaiKhoan_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        {
+            this.Hide(); // Ẩn tạm form Đăng nhập
+            using (frmDangKy frm = new frmDangKy())
+            {
+                frm.ShowDialog(); // Mở form Đăng ký và chờ người dùng thao tác xong
+            }
+            this.Show(); // Tự động hiện lại form Đăng nhập khi form Đăng ký đóng
+        }
+
+      
+
+        private void llbQuenMatKhau_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        {
+            this.Hide(); // Ẩn tạm form Đăng nhập
+            using (frmDoiMatKhau frm = new frmDoiMatKhau())
+            {
+                frm.ShowDialog(); // Mở form Đổi mật khẩu và chờ người dùng thao tác xong
+            }
+            this.Show(); // Tự động hiện lại form Đăng nhập khi form Đổi mật khẩu đóng
+        }
+    }
+}
