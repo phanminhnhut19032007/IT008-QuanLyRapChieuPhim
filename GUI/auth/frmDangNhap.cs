@@ -28,6 +28,7 @@ namespace QuanLyRapChieuPhim.GUI
 
             this.AcceptButton = btnDangNhap;
             this.CancelButton = btnHuy;
+            tb2.UseSystemPasswordChar = true;
         }
 
         private void KhoiTaoGiaoDienDangNhap()

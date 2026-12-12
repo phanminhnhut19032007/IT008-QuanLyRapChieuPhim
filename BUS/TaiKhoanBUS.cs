@@ -145,5 +145,49 @@ namespace QuanLyRapChieuPhim.BUS
                 return (false, "Lỗi hệ thống: " + ex.Message);
             }
         }
+        public void DoiMatKhau(string tenDangNhap,
+      string matKhauCu, string matKhauMoi,
+       string xacNhanMatKhau)
+        {
+            // Kiểm tra phiên đăng nhập
+            if (string.IsNullOrWhiteSpace(Session.TenDangNhap)
+                || tenDangNhap != Session.TenDangNhap)
+                throw new InvalidOperationException(
+                    "Phiên đăng nhập không hợp lệ!");
+
+            // Kiểm tra dữ liệu rỗng
+            if (string.IsNullOrWhiteSpace(matKhauCu)
+                || string.IsNullOrWhiteSpace(matKhauMoi)
+                || string.IsNullOrWhiteSpace(xacNhanMatKhau))
+                throw new ArgumentException(
+                    "Vui lòng nhập đầy đủ thông tin!");
+
+            // Kiểm tra độ dài mật khẩu mới
+            if (matKhauMoi.Length < 6 || matKhauMoi.Length > 128)
+                throw new ArgumentException(
+                    "Mật khẩu mới phải từ 6 đến 128 ký tự!");
+
+            // Kiểm tra xác nhận mật khẩu
+            if (matKhauMoi != xacNhanMatKhau)
+                throw new ArgumentException(
+                    "Mật khẩu xác nhận không khớp!");
+
+            // Không cho dùng lại mật khẩu cũ
+            if (matKhauCu == matKhauMoi)
+                throw new ArgumentException(
+                    "Mật khẩu mới phải khác mật khẩu cũ!");
+
+            // Băm mật khẩu SHA-256
+            string hashCu = BamMatKhau(matKhauCu);
+            string hashMoi = BamMatKhau(matKhauMoi);
+
+            // Cập nhật Database
+            bool ketQua = TaiKhoanDAL.Instance.DoiMatKhau(
+                tenDangNhap, hashCu, hashMoi);
+
+            if (!ketQua)
+                throw new InvalidOperationException(
+                    "Mật khẩu cũ không đúng hoặc tài khoản đã bị khóa!");
+        }
     }
 }

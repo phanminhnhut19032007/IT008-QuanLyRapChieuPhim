@@ -170,7 +170,37 @@ namespace QuanLyRapChieuPhim.DAL
 
             return DataProvider.Instance.ExecuteNonQuery(query, parameters) > 0;
         }
+        // Đổi mật khẩu khi mật khẩu cũ chính xác
+        public bool DoiMatKhau(string tenDangNhap,
+            string matKhauCuHash, string matKhauMoiHash)
+        {
+            string query = @"
+        UPDATE TaiKhoan
+        SET MatKhauHash = @MatKhauMoi
+        WHERE TenDangNhap = @TenDangNhap
+        AND MatKhauHash = @MatKhauCu
+        AND TrangThai = 1";
+
+            SqlParameter[] parameters =
+            {
+        new SqlParameter("@TenDangNhap",
+            SqlDbType.VarChar, 50)
+            { Value = tenDangNhap },
+
+        new SqlParameter("@MatKhauCu",
+            SqlDbType.VarChar, 256)
+            { Value = matKhauCuHash },
+
+        new SqlParameter("@MatKhauMoi",
+            SqlDbType.VarChar, 256)
+            { Value = matKhauMoiHash }
+    };
+
+            return DataProvider.Instance.ExecuteNonQuery(
+                query, parameters) == 1;
+        }
     }
+
 
 
     }
