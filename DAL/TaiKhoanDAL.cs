@@ -49,7 +49,9 @@ namespace QuanLyRapChieuPhim.DAL
         // Lấy MaKH nếu tài khoản là Khách hàng
         public int? LayMaKHTheoTenDangNhap(string tenDangNhap)
         {
-            string query = "SELECT MaKH FROM KhachHang WHERE TenDangNhap = @TenDangNhap";
+            string query = @"SELECT MaKH FROM KhachHang
+                 WHERE TenDangNhap = @TenDangNhap
+                 AND TrangThai = 1";
             SqlParameter[] parameters = new SqlParameter[]
             {
                 new SqlParameter("@TenDangNhap", SqlDbType.VarChar, 50) { Value = tenDangNhap }

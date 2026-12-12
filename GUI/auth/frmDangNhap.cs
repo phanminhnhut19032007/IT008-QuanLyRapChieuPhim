@@ -4,6 +4,9 @@ using QuanLyRapChieuPhim.GUI.auth;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using QuanLyRapChieuPhim.DAL;
+using Cinema.DAL.SqlServer;
+using Cinema.BUS.SqlServer;
 
 namespace QuanLyRapChieuPhim.GUI
 {
@@ -77,49 +80,75 @@ namespace QuanLyRapChieuPhim.GUI
                 string tenDangNhap = tb1.Text.Trim();
                 string matKhau = tb2.Text;
 
-                // Kiểm tra rỗng
+                // 1. Kiểm tra tên đăng nhập
                 if (string.IsNullOrWhiteSpace(tenDangNhap))
                 {
-                    MessageBox.Show("Vui lòng nhập tên đăng nhập!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Vui lòng nhập tên đăng nhập!");
                     tb1.Focus();
                     return;
                 }
 
+                // 2. Kiểm tra mật khẩu
                 if (string.IsNullOrWhiteSpace(matKhau))
                 {
-                    MessageBox.Show("Vui lòng nhập mật khẩu!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Vui lòng nhập mật khẩu!");
                     tb2.Focus();
                     return;
                 }
 
-                // Gọi Tầng BUS băm SHA-256 và đối chiếu CSDL
-                var (thanhCong, thongBao, tk) = TaiKhoanBUS.Instance.XuLyDangNhap(tenDangNhap, matKhau);
+                // 3. Xác thực tài khoản bằng BUS của Nhựt
+                var (thanhCong, thongBao, tk) =
+                    TaiKhoanBUS.Instance.XuLyDangNhap(
+                        tenDangNhap, matKhau);
 
                 if (!thanhCong)
                 {
-                    MessageBox.Show(thongBao, "Đăng nhập thất bại", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(thongBao, "Đăng nhập thất bại",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+
                     tb2.SelectAll();
                     tb2.Focus();
                     return;
                 }
 
+                // 4. Đăng nhập thành công
+                try
+                {
+                    // Lấy chuỗi kết nối từ App.config
+                    string connectionString =
+                        DataProvider.Instance.GetConnectionString();
 
-                // Đăng nhập thành công -> Điều hướng
-                MessageBox.Show("Đăng nhập thành công!\n", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    var database = new SqlCinemaDatabase(
+                        connectionString);
 
-                this.Hide();
+                    // Chuyển thông tin Session sang Backend của Kha
+                    var sessionKha = new CinemaSession(
+                        database,
+                        Session.Quyen == "Admin",
+                        Session.MaKH
+                    );
 
-
-
-                // Reset phiên khi quay lại
-                Session.Clear();
-                tb2.Text = "";
-                tb1.Focus();
-                this.Show();
+                    // 5. Mở trang chủ của Kha
+                    using (var frm = new Cinema.GUI.Forms.SqlServer
+                        .frmMenuSqlServer(sessionKha))
+                    {
+                        this.Hide();
+                        frm.ShowDialog();
+                    }
+                }
+                finally
+                {
+                    // 6. Xóa phiên khi đóng trang chủ
+                    Session.Clear();
+                    tb2.Clear();
+                    this.Show();
+                    tb1.Focus();
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Đã xảy ra lỗi: {ex.Message}", "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Đã xảy ra lỗi: {ex.Message}",
+                    "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 

@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
+    <PackageReference Include="QRCoder" Version="1.7.0" />
     <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
   </ItemGroup>
 
@@ -34,4 +35,9 @@
     </None>
   </ItemGroup>
 
+	<ItemGroup>
+		<EmbeddedResource
+		  Include="GUI\Kha\Resources\Snacks\*.png"
+		  LogicalName="Cinema.GUI.Resources.Snacks.%(Filename)%(Extension)" />
+	</ItemGroup>
 </Project>
