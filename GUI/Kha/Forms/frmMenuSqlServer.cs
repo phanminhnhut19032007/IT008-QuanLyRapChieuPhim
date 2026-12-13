@@ -50,7 +50,7 @@ public sealed partial class frmMenuSqlServer : CinemaForm
         {
 
             ThemNutMenu(flpQuanTri, "Quản lý phim",
-              () => ShowPage(new Cinema.MovieManagerForm()));
+     () => ShowPage(new Cinema.MovieManagerForm(_session)));
 
             ThemNutMenu(flpQuanTri, "Quản lý khách hàng",
                 () => ShowPage(new frmKhachHang()));
@@ -60,7 +60,8 @@ public sealed partial class frmMenuSqlServer : CinemaForm
         }
         else
         {
-            ThemNutMenu(flpKhachHang, "Danh sách phim", MoDanhSachPhim);
+             ThemNutMenu(flpQuanTri, "Quản lý phim",
+              () => ShowPage(new Cinema.MovieManagerForm(_session)));
 
             ThemNutMenu(flpKhachHang, "Hồ sơ cá nhân",
                 MoHoSoCaNhan);
