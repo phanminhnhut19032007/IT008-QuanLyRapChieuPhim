@@ -8,7 +8,9 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
-
+using Cinema.BUS.SqlServer;
+using Cinema.GUI.Forms.SqlServer;
+using QuanLyRapChieuPhim.GUI;
 namespace Cinema
 {
     public class MovieManagerForm : Form
@@ -19,6 +21,7 @@ namespace Cinema
         private static readonly Color AccentYellow = Color.FromArgb(243, 234, 40);
         private static readonly Color AccentOrange = Color.FromArgb(243, 112, 33);
 
+        private readonly CinemaSession _session;
         // Tầng truy xuất dữ liệu SQL Server
         private readonly MovieDAL _movieDal = new MovieDAL();
         private List<Movie> _currentMovies = new List<Movie>();
@@ -50,8 +53,13 @@ namespace Cinema
         private readonly Button _btnDelete = new Button();
         private readonly Button _btnClear = new Button();
 
-        public MovieManagerForm()
+        internal MovieManagerForm(CinemaSession session)
         {
+            if (session == null || !session.IsAdmin)
+                throw new UnauthorizedAccessException("Bạn không có quyền quản trị!");
+
+            _session = session;
+
             Text = "Quản Lý Danh Sách Phim - Cinestar";
             Size = new Size(1480, 780);
             MinimumSize = new Size(1360, 720);
@@ -61,6 +69,7 @@ namespace Cinema
             AutoScaleMode = AutoScaleMode.None;
 
             SuspendLayout();
+
 
             // 1. Vùng nội dung chính bên phải (KHÔNG dùng AutoScroll để grid tự có thanh cuộn riêng)
             _pnlMainContent.Dock = DockStyle.Fill;
@@ -110,7 +119,7 @@ namespace Cinema
 
             var btnClose = new Button
             {
-                Text = "← Quay lại trang chủ",
+                Text = "Đăng xuất",
                 Size = new Size(195, 36),
                 Location = new Point(1000, 11),
                 FlatStyle = FlatStyle.Flat,
@@ -121,7 +130,18 @@ namespace Cinema
             };
             btnClose.FlatAppearance.BorderColor = AccentYellow;
             btnClose.FlatAppearance.BorderSize = 1;
-            btnClose.Click += (s, e) => this.Close();
+            btnClose.Click += (s, e) =>
+            {
+                if (MessageBox.Show(
+                    "Bạn có muốn đăng xuất không?",
+                    "Xác nhận",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    this.DialogResult = DialogResult.Retry;
+                    this.Close();
+                }
+            };
 
             // Luôn bám mép phải khi đổi kích thước cửa sổ
             pnlTop.Resize += (s, e) => btnClose.Left = pnlTop.Width - btnClose.Width - 25;
@@ -703,7 +723,49 @@ namespace Cinema
             if (key == "MOVIES")
                 return;
 
-            this.Close();
+            try
+            {
+                if (_session == null || !_session.IsAdmin)
+                {
+                    MessageBox.Show("Phiên quản trị không hợp lệ!");
+                    return;
+                }
+
+                using Form frm = key switch
+                {
+                    "SHOWTIMES" => new frmLichChieu(
+                        _session.Showtimes),
+
+                    "THEATERS" => new frmPhongChieu(
+                        _session.Rooms),
+
+                    "SERVICES" => new frmDichVu(
+                        _session.Services),
+
+                    "TICKETS" => new frmThongKe(),
+
+                    "USERS" => new frmKhachHang(),
+
+                    _ => null
+                };
+
+                if (frm != null)
+                {
+                    frm.ShowDialog(this);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.Message,
+                    "Lỗi",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+            finally
+            {
+                _sidebar.SetActiveItem("MOVIES");
+            }
         }
     }
 }

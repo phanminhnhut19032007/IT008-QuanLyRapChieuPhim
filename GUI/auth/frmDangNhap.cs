@@ -131,8 +131,8 @@ namespace QuanLyRapChieuPhim.GUI
 
                     // Mở trang chủ tương ứng với quyền tài khoản
                     using (Form frm = sessionKha.IsAdmin
-                        ? new Cinema.GUI.Forms.SqlServer.frmMenuSqlServer(sessionKha)
-                        : new Cinema.MainForm(sessionKha))
+                     ? new Cinema.MovieManagerForm(sessionKha)
+                     : new Cinema.MainForm(sessionKha))
                     {
                         this.Hide();
                         frm.ShowDialog();

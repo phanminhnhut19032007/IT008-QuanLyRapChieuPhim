@@ -84,12 +84,12 @@ namespace Cinema.Controls
             _flowMenu.Padding = new Padding(0, 12, 0, 12);
 
             // Danh sách các tab quản lý dành cho Admin
-            AddMenuItem("MOVIES", "🎬", "Quản lý Phim");
-            AddMenuItem("SHOWTIMES", "🕒", "Quản lý Suất chiếu");
-            AddMenuItem("THEATERS", "🏛️", "Phòng chiếu & Ghế");
-            AddMenuItem("TICKETS", "🎟️", "Vé & Doanh thu");
-            AddMenuItem("USERS", "👤", "Tài khoản");
-
+            AddMenuItem("MOVIES", "🎬", "Quản lý phim");
+            AddMenuItem("SHOWTIMES", "🕒", "Suất chiếu");
+            AddMenuItem("THEATERS", "🏛️", "Phòng & Ghế");
+            AddMenuItem("SERVICES", "🍿", "Bắp nước");
+            AddMenuItem("TICKETS", "📊", "Doanh thu");
+            AddMenuItem("USERS", "👤", "Khách hàng");
             Controls.Add(_flowMenu);
             _flowMenu.BringToFront();
 
