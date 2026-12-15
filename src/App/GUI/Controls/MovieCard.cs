@@ -1,6 +1,6 @@
-﻿using Cinema.FuntionHelper;
+using Cinema.FuntionHelper;
 using Cinema.Model;
-using QuanLyRapChieuPhim.DAL;
+using QuanLyRapChieuPhim.BUS;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -14,7 +14,7 @@ namespace Cinema.Controls
     {
         public Movie movie { get; }
         private readonly bool _isUpcoming;
-        private readonly ShowtimeDAL _showtimeDal = new ShowtimeDAL();
+        private readonly ShowtimeBUS _showtimeDal = new ShowtimeBUS();
 
         private FlowLayoutPanel? _pnlSchedule;
         private Button? _selectedTimeBtn;
