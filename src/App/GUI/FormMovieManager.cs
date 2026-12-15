@@ -1,7 +1,7 @@
-﻿using Cinema.Controls;
+using Cinema.Controls;
 using Cinema.FuntionHelper;
 using Cinema.Model;
-using QuanLyRapChieuPhim.DAL;
+using QuanLyRapChieuPhim.BUS;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -23,7 +23,7 @@ namespace Cinema
 
         private readonly CinemaSession _session;
         // Tầng truy xuất dữ liệu SQL Server
-        private readonly MovieDAL _movieDal = new MovieDAL();
+        private readonly MovieBUS _movieDal = new MovieBUS();
         private List<Movie> _currentMovies = new List<Movie>();
         private readonly AdminSidebar _sidebar = new AdminSidebar(); // Đổi tên class nếu UserControl của bạn tên khác (vd: AdminSideBar)
         private readonly Panel _pnlMainContent = new Panel();

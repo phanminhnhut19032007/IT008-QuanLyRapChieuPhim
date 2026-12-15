@@ -1,7 +1,6 @@
 using QuanLyRapChieuPhim.GUI;
 using QuanLyRapChieuPhim.BUS;
 
-using QuanLyRapChieuPhim.DAL;
 using System.Collections.Generic;
 namespace QuanLyRapChieuPhim
 {

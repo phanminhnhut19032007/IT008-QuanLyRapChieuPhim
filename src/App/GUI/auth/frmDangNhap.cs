@@ -1,11 +1,9 @@
-﻿using QuanLyRapChieuPhim.BUS;
+using QuanLyRapChieuPhim.BUS;
 using QuanLyRapChieuPhim.DTO;
 using QuanLyRapChieuPhim.GUI.auth;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using QuanLyRapChieuPhim.DAL;
-using Cinema.DAL.SqlServer;
 using Cinema.BUS.SqlServer;
 
 namespace QuanLyRapChieuPhim.GUI
@@ -115,19 +113,7 @@ namespace QuanLyRapChieuPhim.GUI
                 // 4. Đăng nhập thành công
                 try
                 {
-                    // Lấy chuỗi kết nối từ App.config
-                    string connectionString =
-                        DataProvider.Instance.GetConnectionString();
-
-                    var database = new SqlCinemaDatabase(
-                        connectionString);
-
-                    // Chuyển thông tin Session sang Backend của Kha
-                    var sessionKha = new CinemaSession(
-                        database,
-                        Session.Quyen == "Admin",
-                        Session.MaKH
-                    );
+                    var sessionKha = CinemaSessionBUS.FromCurrentSession();
 
                     // Mở trang chủ tương ứng với quyền tài khoản
                     using (Form frm = sessionKha.IsAdmin

@@ -1,9 +1,9 @@
-﻿
+
 using Cinema.Controls;
 using Cinema.Model;
 using Cinema.BUS.SqlServer;
 using Cinema.GUI.Forms.SqlServer;
-using QuanLyRapChieuPhim.DAL;
+using QuanLyRapChieuPhim.BUS;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -21,7 +21,7 @@ namespace Cinema
         public static Color Bg = Color.FromArgb(245, 245, 245);
         public static Color RedPrimary = Color.FromArgb(198, 40, 40);
 
-        private readonly MovieDAL _movieDAL = new MovieDAL();
+        private readonly MovieBUS _movieDAL = new MovieBUS();
 
         private List<Movie> showingMovies;
         private List<Movie> upcomingMovies;
