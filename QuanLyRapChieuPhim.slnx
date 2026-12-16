@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/App/QuanLyRapChieuPhim.GUI.csproj" />
+  <Project Path="src/BUS/QuanLyRapChieuPhim.BUS.csproj" />
+  <Project Path="src/DAL/QuanLyRapChieuPhim.DAL.csproj" />
+  <Project Path="src/DTO/QuanLyRapChieuPhim.DTO.csproj" />
+</Solution>

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+<PropertyGroup>
+  <OutputType>WinExe</OutputType>
+  <TargetFramework>net10.0-windows</TargetFramework>
+  <UseWindowsForms>true</UseWindowsForms>
+  <Nullable>disable</Nullable>
+  <ImplicitUsings>enable</ImplicitUsings>
+  <RootNamespace>QuanLyRapChieuPhim</RootNamespace>
+  <AssemblyName>QuanLyRapChieuPhim</AssemblyName>
+</PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="WinForms.DataVisualization" Version="1.10.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Properties\Resources.Designer.cs">
+      <DesignTime>True</DesignTime>
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="App.config">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="GUI\SqlServer\Resources\Snacks\*.png" LogicalName="Cinema.GUI.Resources.Snacks.%(Filename)%(Extension)" />
+	</ItemGroup>
+	<ItemGroup>
+		<None Update="GUI\recourse\**\*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BUS\QuanLyRapChieuPhim.BUS.csproj" />
+    <ProjectReference Include="..\DTO\QuanLyRapChieuPhim.DTO.csproj" />
+  </ItemGroup>
+</Project>
