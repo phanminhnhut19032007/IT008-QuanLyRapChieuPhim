@@ -121,8 +121,15 @@ dotnet run --project src/App/QuanLyRapChieuPhim.GUI.csproj
 |---|---|---|
 | Quản trị viên | `admin` | `123456` |
 | Khách hàng | `khachhang1` | `123456` |
+|Khách hàng | `demo_kh02` | `123456` |
+|Khách hàng | `demo_kh03` | `123456` |
+|Khách hàng | `demo_kh04` | `123456` |
+|Khách hàng | `demo_kh05` | `12345678` |
 
-Dữ liệu mẫu có thêm các tài khoản `demo_kh02` đến `demo_kh05`, cùng mật khẩu. Các tài khoản này chỉ dùng để thử nghiệm.
+
+
+
+
 
 ## Hạn chế hiện tại
 - Chức năng **Quên mật khẩu** ở màn hình đăng nhập đang được phát triển.
