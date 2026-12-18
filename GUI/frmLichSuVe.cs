@@ -16,9 +16,16 @@ namespace QuanLyRapChieuPhim.GUI
         private readonly ChiTietVeBUS chiTietVeBUS = new ChiTietVeBUS();
         private readonly KhachHangBUS khachHangBUS = new KhachHangBUS();
         private readonly TaiKhoanBUS taiKhoanBUS = new TaiKhoanBUS();
+        private Image? anhDaiDienDaChon;
         public frmLichSuVe()
         {
             InitializeComponent();
+            linkLabel1.LinkClicked += linkLabel1_LinkClicked;
+            FormClosed += (s, e) =>
+            {
+                pictureBox1.BackgroundImage = null;
+                anhDaiDienDaChon?.Dispose();
+            };
             this.DoubleBuffered = true;
 
             // Bật DoubleBuffered cho tất cả Panel và TableLayoutPanel để chống nhấp nháy
@@ -167,6 +174,38 @@ namespace QuanLyRapChieuPhim.GUI
             }
         }
 
+        private void linkLabel1_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Chọn ảnh đại diện";
+                dialog.Filter = "Tệp hình ảnh|*.jpg;*.jpeg;*.png;*.bmp;*.gif|Tất cả tệp|*.*";
+                dialog.CheckFileExists = true;
+                dialog.Multiselect = false;
+
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                try
+                {
+                    Image anhMoi;
+                    using (Image anhTuTep = Image.FromFile(dialog.FileName))
+                    {
+                        anhMoi = new Bitmap(anhTuTep);
+                    }
+
+                    Image? anhCu = anhDaiDienDaChon;
+                    anhDaiDienDaChon = anhMoi;
+                    pictureBox1.BackgroundImage = anhMoi;
+                    anhCu?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Không thể tải ảnh đại diện: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
         private void frmLichSuVe_Load(object sender, EventArgs e)
         {
             ChonTabMenu(label5); // Mặc định chọn tab "Thông tin cá nhân"
@@ -293,7 +332,6 @@ namespace QuanLyRapChieuPhim.GUI
 
             // 1. Đưa cả 3 mục menu về màu trắng bình thường
             label7.ForeColor = mauTrangThuong; // Thông tin cá nhân
-            label6.ForeColor = mauTrangThuong; // Thành viên
             label5.ForeColor = mauTrangThuong; // Lịch sử mua hàng
 
             // 2. Tô vàng sáng cả icon lẫn chữ của mục vừa bấm
@@ -312,10 +350,7 @@ namespace QuanLyRapChieuPhim.GUI
             dataGridView1.Visible = false;
         }
 
-        private void label6_Click(object sender, EventArgs e)
-        {
-            ChonTabMenu(label6);
-        }
+
 
         private void label7_Click(object sender, EventArgs e)
         {
@@ -326,7 +361,10 @@ namespace QuanLyRapChieuPhim.GUI
             dataGridView1.Visible = true;
 
         }
-        
 
+        private void label4_Click(object sender, EventArgs e)
+        {
+            this.Close();
+        }
     }
 }

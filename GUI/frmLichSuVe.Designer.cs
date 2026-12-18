@@ -33,6 +33,13 @@
             tableLayoutPanel1 = new TableLayoutPanel();
             panel1 = new Panel();
             dataGridView1 = new DataGridView();
+            MaVe = new DataGridViewTextBoxColumn();
+            SoGhe = new DataGridViewTextBoxColumn();
+            TenPhim = new DataGridViewTextBoxColumn();
+            NgayMuaVe = new DataGridViewTextBoxColumn();
+            ThoiGianChieu = new DataGridViewTextBoxColumn();
+            GiaVe = new DataGridViewTextBoxColumn();
+            TrangThai = new DataGridViewTextBoxColumn();
             panel6 = new Panel();
             button2 = new Button();
             textBox7 = new TextBox();
@@ -59,7 +66,6 @@
             label18 = new Label();
             panel7 = new Panel();
             label7 = new Label();
-            label6 = new Label();
             label5 = new Label();
             label4 = new Label();
             panel4 = new Panel();
@@ -69,13 +75,6 @@
             linkLabel1 = new LinkLabel();
             label1 = new Label();
             pictureBox1 = new PictureBox();
-            MaVe = new DataGridViewTextBoxColumn();
-            SoGhe = new DataGridViewTextBoxColumn();
-            TenPhim = new DataGridViewTextBoxColumn();
-            NgayMuaVe = new DataGridViewTextBoxColumn();
-            ThoiGianChieu = new DataGridViewTextBoxColumn();
-            GiaVe = new DataGridViewTextBoxColumn();
-            TrangThai = new DataGridViewTextBoxColumn();
             tableLayoutPanel1.SuspendLayout();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
@@ -138,7 +137,7 @@
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
             dataGridViewCellStyle2.BackColor = SystemColors.Window;
             dataGridViewCellStyle2.Font = new Font("Segoe UI", 12F);
-            dataGridViewCellStyle2.ForeColor = Color.FromArgb(45, 22, 68);
+            dataGridViewCellStyle2.ForeColor = Color.White;
             dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(118, 62, 160);
             dataGridViewCellStyle2.SelectionForeColor = Color.FromArgb(243, 234, 40);
             dataGridViewCellStyle2.WrapMode = DataGridViewTriState.False;
@@ -151,6 +150,62 @@
             dataGridView1.Size = new Size(810, 335);
             dataGridView1.TabIndex = 4;
             dataGridView1.Visible = false;
+            // 
+            // MaVe
+            // 
+            MaVe.DataPropertyName = "MaVe";
+            MaVe.HeaderText = "Mã Vé";
+            MaVe.MinimumWidth = 6;
+            MaVe.Name = "MaVe";
+            MaVe.ReadOnly = true;
+            // 
+            // SoGhe
+            // 
+            SoGhe.DataPropertyName = "SoGhe";
+            SoGhe.HeaderText = "Số Ghế";
+            SoGhe.MinimumWidth = 6;
+            SoGhe.Name = "SoGhe";
+            SoGhe.ReadOnly = true;
+            // 
+            // TenPhim
+            // 
+            TenPhim.DataPropertyName = "TenPhim";
+            TenPhim.HeaderText = "Tên Phim";
+            TenPhim.MinimumWidth = 6;
+            TenPhim.Name = "TenPhim";
+            TenPhim.ReadOnly = true;
+            // 
+            // NgayMuaVe
+            // 
+            NgayMuaVe.DataPropertyName = "NgayMuaVe";
+            NgayMuaVe.HeaderText = "Ngày Mua Vé";
+            NgayMuaVe.MinimumWidth = 6;
+            NgayMuaVe.Name = "NgayMuaVe";
+            NgayMuaVe.ReadOnly = true;
+            // 
+            // ThoiGianChieu
+            // 
+            ThoiGianChieu.DataPropertyName = "ThoiGianChieu";
+            ThoiGianChieu.HeaderText = "Thời Gian Chiếu";
+            ThoiGianChieu.MinimumWidth = 6;
+            ThoiGianChieu.Name = "ThoiGianChieu";
+            ThoiGianChieu.ReadOnly = true;
+            // 
+            // GiaVe
+            // 
+            GiaVe.DataPropertyName = "GiaVe";
+            GiaVe.HeaderText = "Giá Vé";
+            GiaVe.MinimumWidth = 6;
+            GiaVe.Name = "GiaVe";
+            GiaVe.ReadOnly = true;
+            // 
+            // TrangThai
+            // 
+            TrangThai.DataPropertyName = "TrangThai";
+            TrangThai.HeaderText = "Trạng Thái";
+            TrangThai.MinimumWidth = 6;
+            TrangThai.Name = "TrangThai";
+            TrangThai.ReadOnly = true;
             // 
             // panel6
             // 
@@ -185,27 +240,27 @@
             textBox7.Location = new Point(18, 314);
             textBox7.MaxLength = 128;
             textBox7.Name = "textBox7";
-            textBox7.UseSystemPasswordChar = true;
             textBox7.Size = new Size(778, 34);
             textBox7.TabIndex = 15;
+            textBox7.UseSystemPasswordChar = true;
             // 
             // textBox6
             // 
             textBox6.Location = new Point(18, 219);
             textBox6.MaxLength = 128;
             textBox6.Name = "textBox6";
-            textBox6.UseSystemPasswordChar = true;
             textBox6.Size = new Size(778, 34);
             textBox6.TabIndex = 14;
+            textBox6.UseSystemPasswordChar = true;
             // 
             // textBox5
             // 
             textBox5.Location = new Point(18, 124);
             textBox5.MaxLength = 128;
             textBox5.Name = "textBox5";
-            textBox5.UseSystemPasswordChar = true;
             textBox5.Size = new Size(778, 34);
             textBox5.TabIndex = 13;
+            textBox5.UseSystemPasswordChar = true;
             // 
             // label17
             // 
@@ -291,7 +346,7 @@
             // dtpNgaySinh
             // 
             dtpNgaySinh.CustomFormat = "dd/MM/yyyy";
-            dtpNgaySinh.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point);
+            dtpNgaySinh.Font = new Font("Segoe UI", 10F);
             dtpNgaySinh.Format = DateTimePickerFormat.Custom;
             dtpNgaySinh.Location = new Point(416, 124);
             dtpNgaySinh.Name = "dtpNgaySinh";
@@ -369,7 +424,6 @@
             panel2.Controls.Add(label18);
             panel2.Controls.Add(panel7);
             panel2.Controls.Add(label7);
-            panel2.Controls.Add(label6);
             panel2.Controls.Add(label5);
             panel2.Controls.Add(label4);
             panel2.Controls.Add(panel4);
@@ -383,7 +437,7 @@
             panel2.ForeColor = Color.White;
             panel2.Location = new Point(80, 40);
             panel2.Name = "panel2";
-            panel2.Size = new Size(240, 325);
+            panel2.Size = new Size(238, 308);
             panel2.TabIndex = 0;
             panel2.Scroll += panel2_Scroll;
             panel2.Paint += panel2_Paint;
@@ -420,24 +474,12 @@
             label7.AutoSize = true;
             label7.BackColor = Color.Transparent;
             label7.Font = new Font("Segoe UI Emoji", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            label7.Location = new Point(20, 245);
+            label7.Location = new Point(20, 206);
             label7.Name = "label7";
             label7.Size = new Size(193, 27);
             label7.TabIndex = 11;
             label7.Text = "🕒 Lịch sử mua hàng";
             label7.Click += label7_Click;
-            // 
-            // label6
-            // 
-            label6.AutoSize = true;
-            label6.BackColor = Color.Transparent;
-            label6.Font = new Font("Segoe UI Emoji", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            label6.Location = new Point(20, 204);
-            label6.Name = "label6";
-            label6.Size = new Size(138, 27);
-            label6.TabIndex = 10;
-            label6.Text = "⭐ Thành viên";
-            label6.Click += label6_Click;
             // 
             // label5
             // 
@@ -456,16 +498,17 @@
             label4.AutoSize = true;
             label4.BackColor = Color.Transparent;
             label4.Font = new Font("Segoe UI Emoji", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            label4.Location = new Point(17, 288);
+            label4.Location = new Point(20, 266);
             label4.Name = "label4";
             label4.Size = new Size(135, 27);
             label4.TabIndex = 8;
             label4.Text = "↪ Đăng xuất";
+            label4.Click += label4_Click;
             // 
             // panel4
             // 
             panel4.BackColor = Color.Silver;
-            panel4.Location = new Point(20, 275);
+            panel4.Location = new Point(20, 249);
             panel4.Name = "panel4";
             panel4.Size = new Size(200, 1);
             panel4.TabIndex = 7;
@@ -535,65 +578,6 @@
             pictureBox1.TabIndex = 0;
             pictureBox1.TabStop = false;
             // 
-            // MaVe
-            // 
-            MaVe.DataPropertyName = "MaVe";
-            MaVe.HeaderText = "Mã Vé";
-            MaVe.MinimumWidth = 6;
-            MaVe.Name = "MaVe";
-            MaVe.ReadOnly = true;
-            // 
-            // SoGhe
-            // 
-            SoGhe.DataPropertyName = "SoGhe";
-            SoGhe.HeaderText = "Số Ghế";
-            SoGhe.MinimumWidth = 6;
-            SoGhe.Name = "SoGhe";
-            SoGhe.ReadOnly = true;
-            // 
-            // TenPhim
-            // 
-            TenPhim.DataPropertyName = "TenPhim";
-            TenPhim.HeaderText = "Tên Phim";
-            TenPhim.MinimumWidth = 6;
-            TenPhim.Name = "TenPhim";
-            TenPhim.ReadOnly = true;
-            // 
-            // NgayMuaVe
-            // 
-            NgayMuaVe.DataPropertyName = "NgayMuaVe";
-            NgayMuaVe.HeaderText = "Ngày Mua Vé";
-            NgayMuaVe.MinimumWidth = 6;
-            NgayMuaVe.Name = "NgayMuaVe";
-            NgayMuaVe.ReadOnly = true;
-            NgayMuaVe.DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy HH:mm" };
-            // 
-            // ThoiGianChieu
-            // 
-            ThoiGianChieu.DataPropertyName = "ThoiGianChieu";
-            ThoiGianChieu.HeaderText = "Thời Gian Chiếu";
-            ThoiGianChieu.MinimumWidth = 6;
-            ThoiGianChieu.Name = "ThoiGianChieu";
-            ThoiGianChieu.ReadOnly = true;
-            ThoiGianChieu.DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy HH:mm" };
-            // 
-            // GiaVe
-            // 
-            GiaVe.DataPropertyName = "GiaVe";
-            GiaVe.HeaderText = "Giá Vé";
-            GiaVe.MinimumWidth = 6;
-            GiaVe.Name = "GiaVe";
-            GiaVe.ReadOnly = true;
-            GiaVe.DefaultCellStyle = new DataGridViewCellStyle { Format = "N0" };
-            // 
-            // TrangThai
-            // 
-            TrangThai.DataPropertyName = "TrangThai";
-            TrangThai.HeaderText = "Trạng Thái";
-            TrangThai.MinimumWidth = 6;
-            TrangThai.Name = "TrangThai";
-            TrangThai.ReadOnly = true;
-            // 
             // frmLichSuVe
             // 
             AutoScaleDimensions = new SizeF(11F, 28F);
@@ -640,7 +624,6 @@
         private Label label4;
         private Panel panel4;
         private Label label7;
-        private Label label6;
         private Label label8;
         private Panel panel5;
         private Label label9;
