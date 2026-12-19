@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-<PropertyGroup>
-  <OutputType>WinExe</OutputType>
-  <TargetFramework>net10.0-windows</TargetFramework>
-  <UseWindowsForms>true</UseWindowsForms>
-  <Nullable>disable</Nullable>
-  <ImplicitUsings>enable</ImplicitUsings>
-  <RootNamespace>QuanLyRapChieuPhim</RootNamespace>
-  <AssemblyName>QuanLyRapChieuPhim</AssemblyName>
-</PropertyGroup>
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>QuanLyRapChieuPhim</RootNamespace>
+    <AssemblyName>QuanLyRapChieuPhim</AssemblyName>
+  </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
@@ -37,14 +37,16 @@
     </None>
   </ItemGroup>
 
-	<ItemGroup>
-		<EmbeddedResource Include="GUI\SqlServer\Resources\Snacks\*.png" LogicalName="Cinema.GUI.Resources.Snacks.%(Filename)%(Extension)" />
-	</ItemGroup>
-	<ItemGroup>
-		<None Update="GUI\recourse\**\*">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-	</ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Images\Snacks\*.png" LogicalName="Cinema.GUI.Resources.Snacks.%(Filename)%(Extension)" />
+    <!-- Keep the runtime location shared with posters uploaded by administrators. -->
+    <None Update="Images\Branding\*;Images\Posters\*">
+      <TargetPath>GUI\recourse\%(Filename)%(Extension)</TargetPath>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\BUS\QuanLyRapChieuPhim.BUS.csproj" />
     <ProjectReference Include="..\DTO\QuanLyRapChieuPhim.DTO.csproj" />
