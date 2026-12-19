@@ -1,56 +1,64 @@
-using Cinema.BUS.SqlServer;
+#nullable enable annotations
+using System.Drawing.Imaging;
 using Cinema.DTO.SqlServer;
-using QRCoder;
-using static Cinema.GUI.Forms.SqlServer.CinemaTheme;
 
 namespace Cinema.GUI.Forms.SqlServer;
 
 public sealed partial class frmInVe : CinemaForm
 {
-    public frmInVe()
-    {
-        InitializeComponent();
-        dgvVe.DefaultCellStyle.FormatProvider = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
-        dgvDichVu.DefaultCellStyle.FormatProvider = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
-    }
+    private readonly int invoiceId;
+
+    public frmInVe() => InitializeComponent();
 
     public frmInVe(CinemaInvoiceDTO invoice) : this()
     {
-        Text = $"Vé điện tử · Hóa đơn #{invoice.Id}";
-        lblHoaDon.Text = $"Hóa đơn #{invoice.Id}";
-        lblTongTien.Text = $"{invoice.CreatedAt:dd/MM/yyyy HH:mm}  ·  {invoice.PaymentMethod}  ·  Tổng {Amount(invoice.Total)}"
-            + $"\nVé {Amount(invoice.SeatTotal)}  ·  Dịch vụ {Amount(invoice.ServiceTotal)}  ·  Giảm {Amount(invoice.Discount)}";
-        dgvVe.DataSource = invoice.Tickets;
-        dgvDichVu.DataSource = invoice.Services;
-        if (invoice.Services.Count == 0)
-            tabDichVu.Dispose();
-
-        var qrText = DatVeBUS.InvoiceQrText(invoice);
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(qrText, QRCodeGenerator.ECCLevel.M);
-        using var renderer = new PngByteQRCode(data);
-        using var stream = new MemoryStream(renderer.GetGraphic(6));
-        using var bitmap = Image.FromStream(stream);
-        picQrHoaDon.Image = new Bitmap(bitmap);
-        picQrHoaDon.AccessibleName = $"QR nhận diện hóa đơn {invoice.Id}";
-        lblNoiDungQr.Text = qrText;
+        invoiceId = invoice.Id;
+        Text = $"Vé điện tử · Hóa đơn #{invoiceId}";
+        preview.AccessibleName = $"Vé điện tử #{invoiceId} • " +
+            string.Join(", ", invoice.Tickets.Select(t => $"{t.Movie} {t.Room} {t.Seat}"));
+        preview.Image = TicketImage.Create(invoice);
+        viewport.Resize += (_, _) => FitTicket();
+        Shown += (_, _) => FitTicket();
+        FitTicket();
     }
 
-    protected override Control WorkSurface => tlpChinh;
-
-    private void DgvVe_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    private void FitTicket()
     {
-        if (e.ColumnIndex == colGhe.Index && e.Value is string code)
+        var image = preview.Image;
+        if (image == null) return;
+        int width = Math.Max(1, Math.Min(LogicalToDeviceUnits(520),
+            viewport.Width - SystemInformation.VerticalScrollBarWidth - 20));
+        int height = (int)((double)image.Height * width / image.Width);
+        int available = viewport.Height - 16;
+        if (height > available && available >= height * .78)
         {
-            e.Value = CinemaSeatCode.Display(code);
-            e.FormattingApplied = true;
+            width = width * available / height;
+            height = available;
+        }
+        preview.Bounds = new Rectangle((viewport.ClientSize.Width - width) / 2,
+            Math.Max(8, (viewport.Height - height) / 2) + viewport.AutoScrollPosition.Y, width, height);
+    }
+
+    private void SaveTicket(object? sender, EventArgs e)
+    {
+        if (preview.Image == null) return;
+        using var dialog = new SaveFileDialog { Filter = "Ảnh vé PNG|*.png", DefaultExt = "png",
+            FileName = $"Cinestar-HD{invoiceId}.png", Title = "Lưu vé điện tử" };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            using var output = dialog.OpenFile();
+            preview.Image.Save(output, ImageFormat.Png);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.ExternalException)
+        {
+            Notify(ex);
         }
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && !IsDisposed && picQrHoaDon is not null)
-            SnackImages.Replace(picQrHoaDon, null);
+        if (disposing && !IsDisposed) preview?.Image?.Dispose();
         base.Dispose(disposing);
     }
 }

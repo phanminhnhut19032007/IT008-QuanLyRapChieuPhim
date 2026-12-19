@@ -84,6 +84,8 @@ CREATE TABLE LichChieu (
 CREATE TABLE DichVu (
     MaDichVu INT IDENTITY(1,1) PRIMARY KEY,
     TenDichVu NVARCHAR(100) NOT NULL,
+    LoaiDichVu NVARCHAR(30) NULL,
+    MoTa NVARCHAR(500) NULL,
     DonGia DECIMAL(18,2) NOT NULL CHECK (DonGia >= 0),
     HinhAnh NVARCHAR(500),
     TrangThai BIT NOT NULL DEFAULT 1 -- 1: Đang bán, 0: Ngừng bán

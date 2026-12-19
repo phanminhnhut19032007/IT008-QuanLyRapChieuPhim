@@ -9,7 +9,11 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
     private const string ShowtimeSelect = """
         SELECT lc.MaLichChieu, lc.MaPhim, ph.TenPhim, lc.MaPhong, p.TenPhong,
                lc.ThoiGianBatDau, lc.ThoiGianKetThuc, lc.GiaVeCoBan, lc.TrangThai,
-               (SELECT COUNT(*) FROM dbo.Ve AS v WHERE v.MaLichChieu = lc.MaLichChieu)
+               (SELECT COUNT(*) FROM dbo.Ve AS v WHERE v.MaLichChieu = lc.MaLichChieu),
+               ph.Poster, ph.ThoiLuong,
+               (SELECT STRING_AGG(CAST(t.TenTheLoai AS nvarchar(max)), N', ')
+                FROM dbo.Phim_TheLoai pt JOIN dbo.TheLoai t ON pt.MaTheLoai = t.MaTheLoai
+                WHERE pt.MaPhim = ph.MaPhim)
         FROM dbo.LichChieu AS lc
         JOIN dbo.Phim AS ph ON ph.MaPhim = lc.MaPhim
         JOIN dbo.PhongChieu AS p ON p.MaPhong = lc.MaPhong
@@ -20,7 +24,8 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
         Id = r.GetInt32(0), MovieId = r.GetInt32(1), Movie = r.GetString(2),
         RoomId = r.GetInt32(3), Room = r.GetString(4), Start = r.GetDateTime(5),
         End = r.GetDateTime(6), BasePrice = r.GetDecimal(7), Status = r.GetString(8),
-        SoldSeats = r.GetInt32(9)
+        SoldSeats = r.GetInt32(9), Poster = r.IsDBNull(10) ? "" : r.GetString(10),
+        DurationMinutes = r.GetInt32(11), Genre = r.IsDBNull(12) ? "" : r.GetString(12)
     };
 
     public DateTime ServerNow() => database.Read("SELECT GETDATE();", r => r.GetDateTime(0)).Single();
@@ -32,6 +37,9 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
         {
             Id = r.GetInt32(0), Name = r.GetString(1), DurationMinutes = r.GetInt32(2)
         });
+
+    public List<CinemaShowtimeDTO> GetAll() =>
+        database.Read(ShowtimeSelect + " ORDER BY lc.ThoiGianBatDau, lc.MaLichChieu;", Map);
 
     public List<CinemaShowtimeDTO> GetForDay(DateTime start, DateTime end, bool customersOnly) =>
         database.Read(ShowtimeSelect + """

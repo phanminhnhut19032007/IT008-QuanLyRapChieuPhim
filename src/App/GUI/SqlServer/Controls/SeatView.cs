@@ -1,241 +1,243 @@
+#nullable enable
 using System.Drawing.Drawing2D;
 using Cinema.DTO.SqlServer;
 
-using Cinema.GUI.Forms.SqlServer;
-
 namespace Cinema.GUI.Controls;
 
-internal sealed class SeatView : Panel
+internal class SeatView : Panel
 {
-    private readonly Panel _canvas = new() { TabStop = false };
-    private readonly Label _empty = CinemaTheme.MutedLabel("Phòng chưa có ghế.");
-    private SeatRow[] _rows = [];
-    private int _columns;
+    private readonly Panel _canvas = new BufferedCanvas();
+    private readonly List<Chair> _chairs = [];
+    private readonly HashSet<CinemaSeatDTO> _selected = [];
+    private int _rows, _columns, _pitch, _step, _left, _top;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal float ScreenWidth { get; private set; }
+    internal float ScreenRise => ScreenWidth * .055f;
+    private Font? _seatFont;
     private bool _arranging;
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool MultiSelect { get; set; }
+
+    internal event Action? SelectionChanged;
+    internal IReadOnlyCollection<CinemaSeatDTO> Selected => _selected;
 
     internal SeatView()
     {
+        MultiSelect = true;
         AutoScroll = true;
-        BackColor = CinemaTheme.Surface;
-        TabStop = false;
-        AccessibleName = "Sơ đồ ghế";
-        _canvas.Paint += DrawScreen;
+        Dock = DockStyle.Fill;
+        _canvas.Paint += PaintTheater;
         Controls.Add(_canvas);
+        Resize += (_, _) => Arrange();
+        DpiChangedAfterParent += (_, _) => Arrange();
     }
 
-    internal void Render(IEnumerable<CinemaSeatDTO> seats, Action<SeatButton, CinemaSeatDTO>? configure = null)
+    internal void Render(IReadOnlyList<CinemaSeatDTO> seats)
     {
-        SuspendLayout();
+        _selected.Clear();
         _canvas.SuspendLayout();
-        try
+        foreach (var chair in _chairs) chair.Dispose();
+        _chairs.Clear();
+        _rows = _columns = 0;
+        foreach (var seat in seats)
         {
-            AutoScrollPosition = Point.Empty;
-            _canvas.Controls.Remove(_empty);
-            while (_canvas.Controls.Count > 0)
-                _canvas.Controls[0].Dispose();
-
-            _rows = seats.GroupBy(seat => new string(seat.Name.TakeWhile(char.IsLetter).ToArray()),
-                    StringComparer.OrdinalIgnoreCase)
-                .Select(group => CreateRow(group.Key.ToUpperInvariant(), group.ToArray(), configure))
-                .ToArray();
-            _columns = _rows.SelectMany(row => row.Seats).Select(seat => seat.Column).DefaultIfEmpty(0).Max();
-            if (_rows.Length == 0)
-                _canvas.Controls.Add(_empty);
-            Arrange();
+            if (!CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int col)) continue;
+            _rows = Math.Max(_rows, row);
+            _columns = Math.Max(_columns, col);
+            var chair = new Chair(seat, row, col) { TabIndex = _chairs.Count, Enabled = !seat.Sold };
+            chair.Click += (_, _) => SelectSeat(seat, MultiSelect || chair.ControlAtPress ||
+                (ModifierKeys & Keys.Control) != 0);
+            _chairs.Add(chair);
+            _canvas.Controls.Add(chair);
         }
-        finally
-        {
-            _canvas.ResumeLayout(performLayout: true);
-            ResumeLayout(performLayout: true);
-        }
-    }
-
-    private SeatRow CreateRow(string name, CinemaSeatDTO[] seats, Action<SeatButton, CinemaSeatDTO>? configure)
-    {
-        var left = CinemaTheme.MutedLabel(name);
-        var right = CinemaTheme.MutedLabel(name);
-        foreach (var label in new[] { left, right })
-        {
-            label.AutoSize = false;
-            label.TextAlign = ContentAlignment.MiddleCenter;
-            label.AutoEllipsis = true;
-            _canvas.Controls.Add(label);
-        }
-
-        var entries = new SeatCell[seats.Length];
-        var positions = new HashSet<int>();
-        bool hasColumns = seats.All(seat => CinemaSeatCode.TryGetPosition(seat.Name, out _, out int col)
-            && positions.Add(col));
-        for (int i = 0; i < seats.Length; i++)
-        {
-            var seat = seats[i];
-            CinemaSeatCode.TryGetPosition(seat.Name, out _, out int col);
-            var button = new SeatButton(seat) { TabIndex = _canvas.Controls.Count };
-            configure?.Invoke(button, seat);
-            _canvas.Controls.Add(button);
-            entries[i] = new SeatCell(hasColumns ? col : i + 1, button);
-        }
-
-        return new SeatRow(left, right, entries);
-    }
-
-    protected override void OnResize(EventArgs eventArgs)
-    {
-        base.OnResize(eventArgs);
+        _canvas.ResumeLayout(false);
+        AutoScrollPosition = Point.Empty;
         Arrange();
+        SelectionChanged?.Invoke();
     }
 
-    protected override void OnDpiChangedAfterParent(EventArgs eventArgs)
+    internal void SelectSeat(CinemaSeatDTO seat, bool multiple)
     {
-        base.OnDpiChangedAfterParent(eventArgs);
-        Arrange();
+        if (seat.Sold) return;
+        if (!multiple) _selected.Clear();
+        if (!_selected.Add(seat)) _selected.Remove(seat);
+        RefreshSelection();
     }
 
-    private int ScalePixels(int pixels) => (int)Math.Round(pixels * DeviceDpi / 96d);
+    protected void ExtendSelectionToRows()
+    {
+        var rows = _chairs.Where(c => _selected.Contains(c.Seat)).Select(c => c.Row).ToHashSet();
+        foreach (var chair in _chairs)
+            if (!chair.Seat.Sold && rows.Contains(chair.Row)) _selected.Add(chair.Seat);
+        RefreshSelection();
+    }
+
+    internal void ClearSelection()
+    {
+        _selected.Clear();
+        RefreshSelection();
+    }
+
+    private void RefreshSelection()
+    {
+        foreach (var chair in _chairs)
+        {
+            chair.Chosen = _selected.Contains(chair.Seat);
+            chair.Invalidate();
+        }
+        SelectionChanged?.Invoke();
+    }
+
+    internal void RefreshTypes()
+    {
+        foreach (var chair in _chairs)
+        {
+            chair.AccessibleName = $"{chair.Seat.Name} · {chair.Seat.Type}";
+            chair.Invalidate();
+        }
+    }
 
     private void Arrange()
     {
-        if (_arranging || _canvas?.Parent != this)
-            return;
-
+        if (_arranging || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
         _arranging = true;
         try
         {
-            int padding = ScalePixels(10);
-            int rowLabel = ScalePixels(21);
-            int pitch = ScalePixels(34);
-            int gap = ScalePixels(5);
-            int aisle = _columns > 1 ? ScalePixels(26) : 0;
-            int columns = Math.Max(1, _columns);
-            int split = (columns + 1) / 2;
-            int contentHeight = ScalePixels(82) + pitch * Math.Max(1, _rows.Length);
-            int edge = padding + rowLabel;
-            int gaps = (columns - 1) * gap + aisle;
-            int minimumWidth = Math.Max(ScalePixels(300), 2 * edge + gaps + columns * ScalePixels(40));
-            bool needsHorizontal = minimumWidth > Width;
-            int availableHeight = Height - (needsHorizontal ? SystemInformation.HorizontalScrollBarHeight : 0);
-            int scrollWidth = contentHeight > availableHeight ? SystemInformation.VerticalScrollBarWidth : 0;
-            int width = Math.Max(minimumWidth, Width - scrollWidth);
-            int cellWidth = Math.Clamp((width - 2 * edge - gaps) / columns, ScalePixels(40), ScalePixels(68));
-            int mapWidth = columns * cellWidth + gaps;
-            int start = (width - mapWidth) / 2;
-
-            AutoScrollMinSize = new Size(minimumWidth, contentHeight);
-            // Keep the scroll origin when a resize adds or removes a scrollbar.
-            _canvas.Bounds = new Rectangle(AutoScrollPosition, new Size(width, contentHeight));
-            _empty.Location = new Point(Math.Max(padding, (width - _empty.PreferredWidth) / 2), ScalePixels(80));
-            for (int i = 0; i < _rows.Length; i++)
+            int Px(int value) => LogicalToDeviceUnits(value);
+            int w = ClientSize.Width, h = ClientSize.Height;
+            // Keep side aisles on large displays, but allow scrolling at the minimum seat size.
+            int usableWidth = Math.Min(w - Px(62), (int)(w * .74));
+            int maxGrid = Math.Max(_columns * Px(30), Math.Min(usableWidth, _columns * Px(104)));
+            int screenSpace = Px(82) + (int)(maxGrid * .06);
+            _pitch = Math.Clamp(Math.Min(usableWidth / Math.Max(1, _columns),
+                (h - screenSpace - Px(16)) * 5 / (4 * Math.Max(1, _rows))), Px(30), Px(104));
+            _step = _pitch * 4 / 5;
+            int gridWidth = _columns * _pitch;
+            _canvas.Size = new Size(Math.Max(Math.Max(w - 1, Px(230)), gridWidth + Px(62)),
+                Math.Max(h - 1, screenSpace + _rows * _step + Px(14)));
+            ScreenWidth = Math.Min(_canvas.Width - Px(50),
+                Math.Max(Px(180), gridWidth + Math.Min(Px(40), gridWidth * .06f)));
+            _left = (_canvas.Width - gridWidth) / 2;
+            _top = (_canvas.Height - _rows * _step + Px(82) + (int)ScreenRise) / 2;
+            int fontPixels = Math.Clamp(_pitch / 4, Px(11), Px(24));
+            if (_seatFont?.Size != fontPixels)
             {
-                var row = _rows[i];
-                int y = ScalePixels(72) + i * pitch;
-                int height = pitch - gap;
-                row.Left.SetBounds(start - rowLabel, y, rowLabel, height);
-                row.Right.SetBounds(start + mapWidth, y, rowLabel, height);
-                foreach (var seat in row.Seats)
-                {
-                    int x = start + (seat.Column - 1) * (cellWidth + gap);
-                    if (seat.Column > split)
-                        x += aisle;
-                    seat.Button.SetBounds(x, y, cellWidth, height);
-                }
+                var previous = _seatFont;
+                _seatFont = new Font("Segoe UI", fontPixels, FontStyle.Bold, GraphicsUnit.Pixel);
+                _canvas.Font = _seatFont;
+                previous?.Dispose();
             }
+            int gap = Math.Max(Px(3), _pitch / 10);
+            foreach (var chair in _chairs)
+                chair.SetBounds(_left + (chair.Column - 1) * _pitch + gap / 2, _top + (chair.Row - 1) * _step,
+                    _pitch - gap, _step - gap);
             _canvas.Invalidate();
         }
-        finally
+        finally { _arranging = false; }
+    }
+
+    private void PaintTheater(object? sender, PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        int w = _canvas.Width;
+        if (w < 10 || _top < 10) return;
+        const TextFormatFlags center = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+        float width = ScreenWidth;
+        float left = (w - width) / 2, right = w - left;
+        // At the midpoint a cubic Bézier reaches 3/4 of the control points' elevation.
+        float y = _top - LogicalToDeviceUnits(48), bend = ScreenRise * 4 / 3;
+        using var arc = new GraphicsPath();
+        arc.AddBezier(left, y, left + width / 3, y - bend, right - width / 3, y - bend, right, y);
+        using var beam = (GraphicsPath)arc.Clone();
+        beam.AddLine(right + width * .05f, _top, left - width * .05f, _top);
+        beam.CloseFigure();
+        using var fade = new LinearGradientBrush(new PointF(0, y - bend), new PointF(0, _top + 2),
+            Color.FromArgb(100, 210, 222, 255), Color.Transparent);
+        g.FillPath(fade, beam);
+        foreach (int thickness in new[] { 44, 36, 28 })
         {
-            _arranging = false;
+            using var pen = new Pen(thickness == 28 ? Color.White : Color.FromArgb(24, 220, 230, 255),
+                LogicalToDeviceUnits(thickness)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawPath(pen, arc);
+        }
+        TextRenderer.DrawText(g, "MÀN HÌNH  •  SCREEN", Font,
+            new Rectangle(0, (int)(y - bend * .75f) - Font.Height / 2, w, Font.Height + 2), Color.Black, center);
+        if (_rows == 0)
+            TextRenderer.DrawText(g, "Chưa có sơ đồ ghế", Font, _canvas.ClientRectangle, Color.WhiteSmoke, center);
+        for (int i = 0; i < _rows; i++)
+        {
+            int offset = LogicalToDeviceUnits(28);
+            foreach (int x in new[] { _left - offset, _left + _columns * _pitch })
+                TextRenderer.DrawText(g, ((char)('A' + i)).ToString(), _seatFont,
+                    new Rectangle(x, _top + i * _step, offset, _step), Color.WhiteSmoke, center);
         }
     }
 
-    private void DrawScreen(object? sender, PaintEventArgs e)
+    protected override void Dispose(bool disposing)
     {
-        int width = _canvas.ClientSize.Width;
-        float inset = Math.Max(ScalePixels(23), width * .055f);
-        float endY = ScalePixels(40);
-        float controlY = ScalePixels(6);
-        var left = new PointF(inset, endY);
-        var right = new PointF(width - inset, endY);
-        var leftControl = new PointF(width * .35f, controlY);
-        var rightControl = new PointF(width * .65f, controlY);
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var glow = new Pen(Color.FromArgb(84, CinemaTheme.Accent), ScalePixels(7))
-        { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        using var edge = new Pen(CinemaTheme.Accent, ScalePixels(3))
-        { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        e.Graphics.DrawBezier(glow, left, leftControl, rightControl, right);
-        e.Graphics.DrawBezier(edge, left, leftControl, rightControl, right);
-        TextRenderer.DrawText(e.Graphics, "MÀN HÌNH CHIẾU", Font,
-            new Rectangle(0, ScalePixels(45), width, ScalePixels(21)), CinemaTheme.Accent,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        base.Dispose(disposing);
+        if (disposing) _seatFont?.Dispose();
     }
 
-    private sealed record SeatCell(int Column, SeatButton Button);
-    private sealed record SeatRow(Label Left, Label Right, SeatCell[] Seats);
-}
-
-internal sealed class SeatButton : Button
-{
-    private static readonly Font SeatFont = new("Segoe UI", 10F, FontStyle.Bold);
-    private readonly CinemaSeatDTO _seat;
-    private readonly string _code;
-    private bool _selected;
-
-    internal SeatButton(CinemaSeatDTO seat)
+    private sealed class BufferedCanvas : Panel
     {
-        _seat = seat;
-        _code = CinemaSeatCode.Display(seat.Name);
-        FlatStyle = FlatStyle.Flat;
-        UseVisualStyleBackColor = false;
-        UseMnemonic = false;
-        FlatAppearance.BorderSize = 0;
-        UpdateSelection(false, booking: false);
-        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        internal BufferedCanvas() => DoubleBuffered = true;
     }
 
-    internal void UpdateSelection(bool selected, bool booking)
+    private sealed class Chair : Button
     {
-        _selected = selected;
-        string status = _seat.Sold ? "Đã bán" : selected ? "Đang chọn" : "Trống";
-        Text = _code + (_seat.Sold ? " ×" : selected ? " ✓" : "");
-        AccessibleName = booking
-            ? $"Ghế {_code}, {_seat.Type}, {status}, giá {CinemaControls.Money(_seat.Price)}"
-            : $"Ghế {_code}, {_seat.Type}, phụ thu {CinemaControls.Money(_seat.Surcharge)}";
-        Enabled = !_seat.Sold;
-        TabStop = booking && !_seat.Sold;
-        Cursor = TabStop ? Cursors.Hand : Cursors.Default;
-        Invalidate();
-    }
+        internal CinemaSeatDTO Seat { get; }
+        internal int Row { get; }
+        internal int Column { get; }
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal bool Chosen { get; set; }
+        internal bool ControlAtPress => _controlAtPress;
+        private bool _controlAtPress;
 
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        e.Graphics.Clear(Parent?.BackColor ?? CinemaTheme.Surface);
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        Color color = _seat.Sold ? CinemaTheme.Sold : _selected ? CinemaTheme.Accent
-            : _seat.Type == "VIP" ? CinemaTheme.Vip : CinemaTheme.Free;
-        Color ink = _seat.Sold ? CinemaTheme.Text : Color.FromArgb(23, 34, 54);
-        using var background = new SolidBrush(color);
-        using var outline = new GraphicsPath();
-        float r = 6 * DeviceDpi / 96f;
-        float right = ClientSize.Width - 1;
-        float bottom = ClientSize.Height - 1;
-        if (right < r || bottom < r)
-            return;
-        outline.AddArc(0, 0, r, r, 180, 90);
-        outline.AddArc(right - r, 0, r, r, 270, 90);
-        outline.AddArc(right - r, bottom - r, r, r, 0, 90);
-        outline.AddArc(0, bottom - r, r, r, 90, 90);
-        outline.CloseFigure();
-        e.Graphics.FillPath(background, outline);
-        if (_seat.Type == "VIP" && !_seat.Sold && !_selected)
+        protected override void WndProc(ref Message m)
         {
-            using var vip = new Pen(Color.FromArgb(153, 118, 214), DeviceDpi / 96f);
-            e.Graphics.DrawLine(vip, r, bottom - 2, right - r, bottom - 2);
+            // WinForms raises Click on release. Keep the modifier from the original press.
+            const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203;
+            const int MK_CONTROL = 0x0008;
+            if (m.Msg is WM_LBUTTONDOWN or WM_LBUTTONDBLCLK)
+                _controlAtPress = (m.WParam.ToInt64() & MK_CONTROL) != 0 || (ModifierKeys & Keys.Control) != 0;
+            base.WndProc(ref m);
+            if (m.Msg == WM_LBUTTONUP) _controlAtPress = false;
         }
-        TextRenderer.DrawText(e.Graphics, Text, SeatFont, ClientRectangle, ink,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
-            | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine
-            | TextFormatFlags.NoPadding);
-        if (Focused)
-            ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -3, -3), ink, color);
+
+        internal Chair(CinemaSeatDTO seat, int row, int column)
+        {
+            Seat = seat;
+            Row = row;
+            Column = column;
+            AccessibleName = $"{seat.Name} · {seat.Type}" + (seat.Sold ? " · Đã bán" : $" · {seat.Price:N0} đ");
+            Cursor = Cursors.Hand;
+            FlatStyle = FlatStyle.Flat;
+            DoubleBuffered = true;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent?.BackColor ?? BackColor);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int d = Math.Max(2, Width / 10);
+            Color ink = Seat.Sold ? Color.FromArgb(115, 75, 94) : Chosen ? Color.FromArgb(86, 227, 178) :
+                Seat.Type == "VIP" ? Color.FromArgb(255, 192, 45) : Color.FromArgb(221, 229, 241);
+            if (Enabled && ClientRectangle.Contains(PointToClient(MousePosition))) ink = ControlPaint.Light(ink);
+            using var fill = new SolidBrush(ink);
+            using var arms = new Pen(ink, d) { StartCap = LineCap.Round, EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round };
+            g.DrawLines(arms, new Point[] { new(d, Height / 3), new(d, Height - d),
+                new(Width - d, Height - d), new(Width - d, Height / 3) });
+            var cushion = new Rectangle(2 * d, 1, Width - 4 * d, Height - 3 * d);
+            g.FillRoundedRectangle(fill, cushion, new Size(d, d));
+            TextRenderer.DrawText(g, Seat.Sold ? "×" : Column.ToString(), Font, cushion, Seat.Sold ? Color.White : Color.FromArgb(14, 20, 35),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, ClientRectangle);
+        }
     }
 }

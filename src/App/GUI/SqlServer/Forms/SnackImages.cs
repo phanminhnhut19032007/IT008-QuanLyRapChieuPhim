@@ -5,24 +5,26 @@ namespace Cinema.GUI.Forms.SqlServer;
 
 internal static class SnackImages
 {
-    internal static Bitmap? Load(string? path, string name)
+    internal static Bitmap? Load(string? path, string name, int size = 128)
     {
-        if (LoadLocal(path) is { } custom)
+        // NULL uses the catalog artwork. An empty path explicitly hides the picture.
+        if (path == "") return null;
+        if (LoadLocal(path, size) is { } custom)
             return custom;
 
         var culture = CultureInfo.GetCultureInfo("vi-VN").CompareInfo;
         bool Has(string term) => culture.IndexOf(name, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
         string? image = Has("combo") ? "combo" : Has("bắp") || Has("popcorn") || Has("caramel") ? "popcorn"
             : Has("nước suối") || Has("nước khoáng") || Has("water") ? "water"
-            : Has("nước") || Has("cola") || Has("pepsi") || Has("soda") ? "soda" : null;
+            : Has("nước") || Has("cola") || Has("pepsi") || Has("soda") || Has("trà ") ? "soda" : null;
         if (image is null)
             return null;
 
         using var stream = typeof(SnackImages).Assembly.GetManifestResourceStream($"Cinema.GUI.Resources.Snacks.{image}.png");
-        return stream is null ? null : Read(stream);
+        return stream is null ? null : Read(stream, size);
     }
 
-    internal static Bitmap? LoadLocal(string? path)
+    internal static Bitmap? LoadLocal(string? path, int size = 128)
     {
         if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
             return null;
@@ -31,7 +33,7 @@ internal static class SnackImages
         {
             var absolute = Path.GetFullPath(path, AppContext.BaseDirectory);
             using var stream = File.OpenRead(absolute);
-            return Read(stream);
+            return Read(stream, size);
         }
         catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException
             or NotSupportedException or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
@@ -47,10 +49,9 @@ internal static class SnackImages
         previous?.Dispose();
     }
 
-    private static Bitmap Read(Stream stream)
+    private static Bitmap Read(Stream stream, int size)
     {
         using var picture = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
-        const int size = 128;
         float scale = (float)size / Math.Max(picture.Width, picture.Height);
         var bitmap = new Bitmap(size, size);
         using var graphics = Graphics.FromImage(bitmap);

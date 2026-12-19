@@ -22,6 +22,9 @@ namespace Cinema
         private static readonly Color AccentOrange = Color.FromArgb(243, 112, 33);
 
         private readonly CinemaSession _session;
+        private Form _activePage;
+        private string _activeKey = "MOVIES";
+        private const string MoviesTitle = "Quản Lý Danh Sách Phim - Cinestar";
         // Tầng truy xuất dữ liệu SQL Server
         private readonly MovieBUS _movieDal = new MovieBUS();
         private List<Movie> _currentMovies = new List<Movie>();
@@ -60,7 +63,7 @@ namespace Cinema
 
             _session = session;
 
-            Text = "Quản Lý Danh Sách Phim - Cinestar";
+            Text = MoviesTitle;
             Size = new Size(1480, 780);
             MinimumSize = new Size(1360, 720);
             StartPosition = FormStartPosition.CenterScreen;
@@ -94,7 +97,7 @@ namespace Cinema
 
             ResumeLayout(true);
 
-            LoadMovieGrid();
+            Shown += (_, _) => LoadMovieGrid();
         }
 
         // ================= 1. THANH TIÊU ĐỀ =================
@@ -718,40 +721,55 @@ namespace Cinema
             parent.Controls.Add(btn);
         }
 
+        private bool CanLeavePage() => _activePage is not { Enabled: false }
+            && (_activePage is not frmPhongChieu rooms || rooms.ConfirmDiscard())
+            && (_activePage is not frmDichVu snacks || snacks.ConfirmDiscard());
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel && !CanLeavePage()) e.Cancel = true;
+        }
+
         private void _sidebar_MenuItemClicked(string key)
         {
-            if (key == "MOVIES")
-                return;
-
             try
             {
-                if (_session == null || !_session.IsAdmin)
+                if (key == _activeKey || _activePage is { Enabled: false }) return;
+                if (key is "MOVIES" or "SHOWTIMES" or "THEATERS" or "SERVICES" or "TICKETS" or "USERS")
                 {
-                    MessageBox.Show("Phiên quản trị không hợp lệ!");
-                    return;
-                }
-
-                using Form frm = key switch
-                {
-                    "SHOWTIMES" => new frmLichChieu(
-                        _session.Showtimes),
-
-                    "THEATERS" => new frmPhongChieu(
-                        _session.Rooms),
-
-                    "SERVICES" => new frmDichVu(
-                        _session.Services),
-
-                    "TICKETS" => new frmThongKe(),
-
-                    "USERS" => new frmKhachHang(),
-
-                    _ => null
-                };
-
-                if (frm != null)
-                {
-                    frm.ShowDialog(this);
+                    if (!CanLeavePage()) return;
+                    Form next = key switch
+                    {
+                        "THEATERS" => new frmPhongChieu(_session),
+                        "SHOWTIMES" => new FormManagerSchedule(_session),
+                        "SERVICES" => new frmDichVu(_session.Services),
+                        "TICKETS" => new frmThongKe(),
+                        "USERS" => new frmKhachHang(),
+                        _ => null
+                    };
+                    SuspendLayout();
+                    try
+                    {
+                        _activePage?.Dispose();
+                        _activePage = next;
+                        _activeKey = key;
+                        _pnlMainContent.Visible = next == null;
+                        Text = next?.Text ?? MoviesTitle;
+                        if (next != null)
+                        {
+                            next.TopLevel = false;
+                            next.FormBorderStyle = FormBorderStyle.None;
+                            next.MinimumSize = Size.Empty;
+                            next.Dock = DockStyle.Fill;
+                            if (next is CinemaForm page)
+                                page.BackRequested += () => _sidebar_MenuItemClicked("MOVIES");
+                            Controls.Add(next);
+                            next.BringToFront();
+                            next.Show();
+                        }
+                    }
+                    finally { ResumeLayout(true); }
                 }
             }
             catch (Exception ex)
@@ -762,10 +780,7 @@ namespace Cinema
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
-            finally
-            {
-                _sidebar.SetActiveItem("MOVIES");
-            }
+            finally { _sidebar.SetActiveItem(_activeKey); }
         }
     }
 }

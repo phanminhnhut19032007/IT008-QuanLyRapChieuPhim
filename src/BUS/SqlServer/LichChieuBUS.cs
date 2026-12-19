@@ -19,6 +19,12 @@ public sealed class LichChieuBUS
 
     public DateTime Today() => _showtimes.ServerNow().Date;
 
+    public List<CinemaShowtimeDTO> GetAll()
+    {
+        EnsureAdmin();
+        return _showtimes.GetAll();
+    }
+
     public List<CinemaShowtimeDTO> GetForDay(DateTime day) =>
         _showtimes.GetForDay(day.Date, CinemaValidation.ExclusiveEnd(day, day), !_admin);
 

@@ -1,3 +1,4 @@
+#nullable enable
 using Cinema.GUI.Controls;
 using Cinema.BUS.SqlServer;
 using Cinema.DTO.SqlServer;
@@ -10,7 +11,7 @@ public sealed partial class frmBanVe : CinemaForm
     private int _showtimeId;
     private CinemaShowtimeDTO? _showtime;
     private readonly IReadOnlyList<CinemaShowtimeDTO> _movieShowtimes = [];
-    private readonly Dictionary<int, CinemaSeatDTO> _selected = [];
+    private bool _payment;
     private readonly List<ucDongDichVu> _services = [];
     private readonly SeatView _seats = null!;
 
@@ -29,7 +30,15 @@ public sealed partial class frmBanVe : CinemaForm
         _booking = booking;
         _showtimeId = showtimeId;
         _movieShowtimes = movieShowtimes;
-        _seats = new SeatView { Dock = DockStyle.Fill };
+        ButtonIcons.Attach(btnTaiLai, ButtonIcons.Refresh);
+        ButtonIcons.Attach(btnNext, ButtonIcons.Next);
+        ButtonIcons.Attach(btnPrevious, ButtonIcons.Back);
+        ButtonIcons.Attach(btnClear, ButtonIcons.Clear);
+        _seats = new SeatView();
+        _seats.SelectionChanged += () =>
+        {
+            if (_showtime is not null) UpdateTotal();
+        };
         pnlSoDoGhe.Controls.Add(_seats);
         ShowStep(payment: false);
         Shown += FrmBanVe_Shown;
@@ -40,31 +49,53 @@ public sealed partial class frmBanVe : CinemaForm
     public int? InvoiceId { get; private set; }
 
     private async void FrmBanVe_Shown(object? sender, EventArgs e) => await Reload();
-    private async void BtnTaiLai_Click(object? sender, EventArgs e) => await Reload();
-    private void BtnTiepTuc_Click(object? sender, EventArgs e) => ShowStep(payment: true);
-    private void BtnVeSuatChieu_Click(object? sender, EventArgs e) => DialogResult = DialogResult.Cancel;
-    private void BtnVeChonGhe_Click(object? sender, EventArgs e) => ShowStep(payment: false);
-    private async void BtnThanhToan_Click(object? sender, EventArgs e) => await Pay();
+    private bool ConfirmReset() => (_seats.Selected.Count == 0 && _services.All(s => s.Quantity == 0))
+        || MessageBox.Show(this, "Thao tác này sẽ bỏ các ghế và bắp nước đã chọn. Tiếp tục?",
+            "Đặt vé", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    private async void BtnTaiLai_Click(object? sender, EventArgs e)
+    {
+        if (ConfirmReset()) await Reload();
+    }
+
+    private void BtnClear_Click(object? sender, EventArgs e) => _seats.ClearSelection();
+
+    private async void BtnNext_Click(object? sender, EventArgs e)
+    {
+        if (_seats.Selected.Count == 0) return;
+        if (_payment) await Pay();
+        else ShowStep(true);
+    }
+
+    private void BtnPrevious_Click(object? sender, EventArgs e)
+    {
+        if (_payment) ShowStep(false);
+        else if (ConfirmReset()) ReturnToMenu();
+    }
 
     private void ShowStep(bool payment)
     {
+        _payment = payment;
         tlpChonGhe.Visible = !payment;
         tlpThanhToan.Visible = payment;
-        if (payment)
-            tlpThanhToan.BringToFront();
-        else
-            tlpChonGhe.BringToFront();
+        (payment ? tlpThanhToan : tlpChonGhe).BringToFront();
+        Text = payment ? "Đặt vé • Bắp nước và thanh toán" : "Đặt vé • Chọn ghế";
+        btnClear.Visible = !payment;
+        btnNext.Text = payment ? "Xem lại đơn hàng" : "Tiếp tục đến bắp nước";
+        btnPrevious.Text = payment ? "Quay lại chọn ghế" : "Quay lại";
+        lblPhuongThuc.Text = payment ? "Phương thức thanh toán: Tiền mặt" : "Bấm lại một ghế để bỏ chọn.";
     }
 
     private async Task Reload()
     {
-        _selected.Clear();
         _showtime = null;
         lblTenPhim.Text = "Đang tải suất chiếu…";
+        lblChonGhe.Text = "01    CHỌN GHẾ";
         lblThongTinSuat.Text = "";
         lstVeDangChon.Items.Clear();
-        lblTamTinh.Text = lblTongTien.Text = lblTomTatVe.Text = lblTomTatBapNuoc.Text = "";
-        btnTiepTuc.Enabled = btnThanhToan.Enabled = false;
+        lblTamTinh.Text = lblTongTien.Text = lblTomTatBapNuoc.Text = "";
+        btnNext.Enabled = btnClear.Enabled = false;
+        lblVeDangChon.Text = "Chưa chọn ghế";
         ShowStep(payment: false);
         _seats.Render([]);
         ClearServices();
@@ -85,19 +116,12 @@ public sealed partial class frmBanVe : CinemaForm
     {
         _showtime = showtime;
         lblTenPhim.Text = showtime.Movie;
-        lblThongTinSuat.Text = $"{showtime.Start:dd/MM/yyyy} · {showtime.Room}";
+        lblThongTinSuat.Text = $"{showtime.Start:dd/MM/yyyy}   ·   {showtime.Start:HH:mm} – {showtime.End:HH:mm}   ·   {showtime.Room}";
         BuildShowtimeButtons();
-        _seats.Render(seats, (button, seat) =>
-        {
-            button.UpdateSelection(false, booking: true);
-            button.Click += (_, _) =>
-            {
-                if (!_selected.Remove(seat.Id))
-                    _selected.Add(seat.Id, seat);
-                button.UpdateSelection(_selected.ContainsKey(seat.Id), booking: true);
-                UpdateTotal();
-            };
-        });
+        _seats.Render(seats);
+        int free = seats.Count(s => !s.Sold);
+        lblChonGhe.Text = free == 0 ? "Suất này không còn ghế trống" :
+            $"01    CHỌN GHẾ    ·    {free} ghế trống    ·    Từ {CinemaTheme.Amount(seats.Where(s => !s.Sold).Min(s => s.Price))}";
 
         foreach (var item in services)
         {
@@ -124,11 +148,11 @@ public sealed partial class frmBanVe : CinemaForm
             string caption = $"{slot.Start:HH:mm}";
             if (slots.Count(other => other.Start == slot.Start) > 1)
                 caption += $" · {slot.Room}";
-            var button = CinemaTheme.Action(caption, primary: active);
+            var button = BookingStyle.Action(caption, active);
             button.AccessibleName = $"{(active ? "Suất đã chọn, " : "")}{slot.Start:HH:mm}, {slot.Room}";
             button.Click += async (_, _) =>
             {
-                if (slot.Id == _showtimeId)
+                if ((slot.Id == _showtimeId && _showtime is not null) || !ConfirmReset())
                     return;
                 _showtimeId = slot.Id;
                 await Reload();
@@ -139,7 +163,7 @@ public sealed partial class frmBanVe : CinemaForm
 
     private CinemaOrderDTO ReadQuote() => _booking.Quote(
         _showtime ?? throw new InvalidOperationException("Chọn suất chiếu trước khi thanh toán."),
-        _selected.Values.OrderBy(s => CinemaSeatCode.Display(s.Name), StringComparer.Ordinal).ToList(),
+        _seats.Selected.OrderBy(s => CinemaSeatCode.Display(s.Name), StringComparer.Ordinal).ToList(),
         _services.Where(choice => choice.Quantity > 0).Select(choice => new CinemaServiceLineDTO
         {
             Id = choice.Service.Id, Name = choice.Service.Name, UnitPrice = choice.Service.Price, Quantity = choice.Quantity
@@ -150,32 +174,55 @@ public sealed partial class frmBanVe : CinemaForm
         try
         {
             var quote = ReadQuote();
+            lstVeDangChon.BeginUpdate();
             lstVeDangChon.Items.Clear();
             foreach (var seat in quote.Seats)
-                lstVeDangChon.Items.Add($"{CinemaSeatCode.Display(seat.Name)} · {seat.Type} · {CinemaTheme.Amount(seat.Price)}");
+                lstVeDangChon.Items.Add(new OrderLine($"{CinemaSeatCode.Display(seat.Name)}   ·   {seat.Type}", seat.Price));
+            foreach (var line in quote.Services)
+                lstVeDangChon.Items.Add(new OrderLine($"{line.Quantity} × {line.Name}", line.LineTotal));
+            lstVeDangChon.EndUpdate();
 
-            lblTamTinh.Text = $"Tạm tính {CinemaTheme.Amount(quote.SeatTotal)}";
-            string codes = string.Join(", ", quote.Seats.Select(s => CinemaSeatCode.Display(s.Name)));
-            lblTomTatVe.Text = $"Vé {codes} · {CinemaTheme.Amount(quote.SeatTotal)}";
-            lblTomTatBapNuoc.Text = quote.Services.Count == 0 ? "Bắp nước · 0 đ"
-                : string.Join(Environment.NewLine, quote.Services.Select(
-                    line => $"{line.Name} × {line.Quantity} · {CinemaTheme.Amount(line.LineTotal)}"));
-            lblTongTien.Text = $"Tổng thanh toán  {CinemaTheme.Amount(quote.Total)}";
-            btnTiepTuc.Enabled = btnThanhToan.Enabled = quote.Seats.Count > 0;
+            lblVeDangChon.Text = quote.Seats.Count == 0 ? "Chưa chọn ghế" : $"Đã chọn {quote.Seats.Count} ghế";
+            lblTamTinh.Text = $"Tiền vé     {CinemaTheme.Amount(quote.SeatTotal)}";
+            lblTomTatBapNuoc.Text = $"Bắp nước     {CinemaTheme.Amount(quote.ServiceTotal)}";
+            lblTongTien.Text = $"Tổng cộng    {CinemaTheme.Amount(quote.Total)}";
+            btnNext.Enabled = btnClear.Enabled = quote.Seats.Count > 0;
         }
         catch (Exception error) when (error is ArgumentException or ArithmeticException)
         {
-            lblTamTinh.Text = lblTongTien.Text = error is ArithmeticException ? "Tổng tiền vượt phạm vi hỗ trợ." : error.Message;
-            btnTiepTuc.Enabled = btnThanhToan.Enabled = false;
+            lblTongTien.Text = error is ArithmeticException ? "Tổng tiền vượt phạm vi hỗ trợ." : error.Message;
+            btnNext.Enabled = false;
         }
+    }
+
+    private sealed record OrderLine(string Name, decimal Price)
+    {
+        public override string ToString() => $"{Name} · {CinemaTheme.Amount(Price)}";
+    }
+
+    private void DrawLine(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || lstVeDangChon.Items[e.Index] is not OrderLine line) return;
+        e.DrawBackground();
+        var rect = Rectangle.Inflate(e.Bounds, -LogicalToDeviceUnits(7), 0);
+        string price = CinemaTheme.Amount(line.Price);
+        int width = TextRenderer.MeasureText(price, e.Font).Width;
+        const TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
+            | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+        TextRenderer.DrawText(e.Graphics, price, e.Font, rect, CinemaTheme.Text, flags | TextFormatFlags.Right);
+        rect.Width = Math.Max(0, rect.Width - width - 5);
+        TextRenderer.DrawText(e.Graphics, line.Name, e.Font, rect, CinemaTheme.Text, flags);
     }
 
     private async Task Pay()
     {
         var order = ReadQuote();
+        using var review = new frmBookingDetails(order);
+        if (await review.ShowInsideAsync(this) != DialogResult.OK || IsDisposed) return;
         if (await Work(() => _booking.Pay(order), id => InvoiceId = id))
         {
             DialogResult = DialogResult.OK;
+            if (!TopLevel) ReturnToMenu();
             return;
         }
         await Reload();
@@ -184,7 +231,7 @@ public sealed partial class frmBanVe : CinemaForm
     private void AddCatalogRow(Control control)
     {
         int row = tlpDanhSachBapNuoc.RowCount++;
-        tlpDanhSachBapNuoc.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        tlpDanhSachBapNuoc.RowStyles.Add(new RowStyle(SizeType.Absolute, LogicalToDeviceUnits(90)));
         control.Dock = DockStyle.Fill;
         tlpDanhSachBapNuoc.Controls.Add(control, 0, row);
     }

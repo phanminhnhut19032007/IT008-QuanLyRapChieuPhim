@@ -124,24 +124,21 @@ namespace Cinema
                 TimKiemPhim();
             };
             // Nút đặt vé ngay
-            header.BookClicked += (s, e) =>
+            header.BookClicked += async (s, e) =>
             {
                 using var frm = new frmLichChieu(
                     _session.Showtimes,
                     _session.Booking);
 
-                frm.ShowDialog(this);
+                await frm.ShowInsideAsync(this);
+                if (IsDisposed) return;
 
                 foreach (var card in flowMovies.Controls.OfType<MovieCard>())
                     card.LoadSchedules();
             };
 
             // Nút xem lịch sử vé
-            header.HistoryClicked += (s, e) =>
-            {
-                using var frm = new frmVeCuaToi(_session.Booking);
-                frm.ShowDialog(this);
-            };
+            header.HistoryClicked += async (_, _) => await MoLichSuVe();
 
             // Nút thông tin cá nhân
             header.ProfileClicked += (s, e) =>
@@ -160,12 +157,18 @@ namespace Cinema
                 DangXuat();
             };
         }
+        private async Task MoLichSuVe()
+        {
+            using var history = new frmVeCuaToi(_session.Booking);
+            await history.ShowInsideAsync(this);
+        }
+
         private void DangXuat()
         {
             this.DialogResult = DialogResult.Retry;
             this.Close();
         }
-        private void MoChiTietPhim(Movie movie, bool isUpcoming)
+        private async void MoChiTietPhim(Movie movie, bool isUpcoming)
         {
             using var detail = new MovieDetailForm(movie, isUpcoming);
 
@@ -173,20 +176,14 @@ namespace Cinema
             string tuKhoa = null;
 
             // Đặt vé
-            detailHeader.BookClicked += (s, e) =>
-            {
-                using var frm = new frmLichChieu(
-                    _session.Showtimes,
-                    _session.Booking);
-
-                frm.ShowDialog(detail);
-            };
+            detailHeader.BookClicked += (_, _) => detail.DialogResult = DialogResult.Yes;
 
             // Xem lịch sử vé
-            detailHeader.HistoryClicked += (s, e) =>
+            bool openHistory = false;
+            detailHeader.HistoryClicked += (_, _) =>
             {
-                using var frm = new frmVeCuaToi(_session.Booking);
-                frm.ShowDialog(detail);
+                openHistory = true;
+                detail.Close();
             };
 
             // Thông tin cá nhân
@@ -227,6 +224,19 @@ namespace Cinema
 
             // Mở chi tiết phim
             var result = detail.ShowDialog(this);
+
+            if (openHistory)
+            {
+                await MoLichSuVe();
+                return;
+            }
+
+            if (result == DialogResult.Yes)
+            {
+                using var picker = new frmLichChieu(_session.Showtimes, _session.Booking);
+                await picker.ShowInsideAsync(this);
+                if (IsDisposed) return;
+            }
 
             // Xử lý đăng xuất
             if (result == DialogResult.Retry)
@@ -331,9 +341,10 @@ namespace Cinema
                     card.DetailRequested += MoChiTietPhim;
 
                     // Khi khách hàng chọn giờ chiếu
-                    card.ShowtimeSelected += (s, st) =>
+                    card.ShowtimeSelected += async (s, st) =>
                     {
-                        MoDatVe(st);
+                        await MoDatVe(st);
+                        if (card.IsDisposed) return;
 
                         // Tải lại lịch chiếu sau khi đặt vé
                         card.LoadSchedules();
@@ -355,7 +366,7 @@ namespace Cinema
         }
 
         // Kết nối chức năng đặt vé của Kha
-        private void MoDatVe(Showtime st)
+        private async Task MoDatVe(Showtime st)
         {
             try
             {
@@ -378,11 +389,12 @@ namespace Cinema
                     booking, maLichChieu);
 
                 // Nếu thanh toán thành công
-                if (frm.ShowDialog(this) == DialogResult.OK
+                if (await frm.ShowInsideAsync(this) == DialogResult.OK
                     && frm.InvoiceId is int maHoaDon)
                 {
                     // Lấy hóa đơn từ Database
-                    var invoice = booking.GetInvoice(maHoaDon);
+                    var invoice = await Task.Run(() => booking.GetInvoice(maHoaDon));
+                    if (IsDisposed) return;
 
                     // Hiển thị vé điện tử và mã QR
                     using var ticket = new frmInVe(invoice);

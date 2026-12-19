@@ -40,30 +40,52 @@ public sealed class PhongChieuBUS
 
     public void SaveLayout(int roomId, IReadOnlyList<CinemaSeatDTO> current,
         int rows, int columns, int lastVipRows, decimal vipSurcharge)
+        => SaveLayout(roomId, current, BuildLayout(rows, columns, lastVipRows, vipSurcharge));
+
+    public void SaveLayout(int roomId, IReadOnlyList<CinemaSeatDTO> current, IReadOnlyList<CinemaSeatDTO> draft)
     {
         if (roomId <= 0)
             throw new ArgumentException("Chọn phòng trước khi lưu sơ đồ.");
 
-        var seats = BuildLayout(rows, columns, lastVipRows, vipSurcharge);
+        var seats = PrepareLayout(current, draft);
+        SqlCinemaDatabase.WithMessage(() => _rooms.SaveLayout(roomId, current, seats));
+    }
+
+    internal static List<CinemaSeatDTO> PrepareLayout(IReadOnlyList<CinemaSeatDTO> current, IReadOnlyList<CinemaSeatDTO> draft)
+    {
+        if (draft.Count == 0)
+            throw new ArgumentException("Sơ đồ phải có ít nhất một ghế.");
         var byPosition = new Dictionary<(int Row, int Column), CinemaSeatDTO>();
         foreach (var seat in current)
         {
-            if (CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int column)
-                && !byPosition.TryAdd((row, column), seat))
+            if (!CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int column))
+                throw new InvalidOperationException($"Mã ghế không hợp lệ: {seat.Name}.");
+            if (!byPosition.TryAdd((row, column), seat))
                 throw new InvalidOperationException($"Phòng có nhiều ghế cùng vị trí {CinemaSeatCode.Display(seat.Name)}.");
         }
 
-        foreach (var seat in seats)
+        var seats = new List<CinemaSeatDTO>(draft.Count);
+        var positions = new HashSet<(int, int)>();
+        foreach (var item in draft)
         {
-            CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int column);
+            if (!CinemaSeatCode.TryGetPosition(item.Name, out int row, out int column)
+                || !positions.Add((row, column)))
+                throw new ArgumentException($"Vị trí ghế không hợp lệ hoặc bị trùng: {item.Name}.");
+            if (item.Type is not ("Thường" or "VIP") || (item.Type == "Thường" && item.Surcharge != 0))
+                throw new ArgumentException("Loại ghế hoặc phụ thu không hợp lệ.");
+            CinemaValidation.CheckMoney(item.Surcharge, 0, "Phụ thu");
+            var seat = new CinemaSeatDTO
+            {
+                Name = CinemaSeatCode.Format(row, column), Type = item.Type, Surcharge = item.Surcharge
+            };
             if (byPosition.TryGetValue((row, column), out var existing))
             {
                 seat.Id = existing.Id;
                 seat.Name = existing.Name;
             }
+            seats.Add(seat);
         }
-
-        SqlCinemaDatabase.WithMessage(() => _rooms.SaveLayout(roomId, current, seats));
+        return seats;
     }
 
     private static List<CinemaSeatDTO> BuildLayout(int rows, int columns, int lastVipRows, decimal vipSurcharge, bool zeroPadded = true)

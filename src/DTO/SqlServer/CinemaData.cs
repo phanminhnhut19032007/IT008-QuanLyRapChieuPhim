@@ -24,6 +24,9 @@ public sealed class CinemaMovieDTO
 
 public sealed class CinemaShowtimeDTO
 {
+    public string Genre { get; set; } = "";
+    public string Poster { get; set; } = "";
+    public int DurationMinutes { get; set; }
     public int Id { get; set; }
     public int MovieId { get; set; }
     public string Movie { get; set; } = "";
@@ -50,6 +53,8 @@ public sealed class CinemaServiceDTO
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
+    public string Category { get; set; } = "";
+    public string Description { get; set; } = "";
     public decimal Price { get; set; }
     public string? ImagePath { get; set; }
     public bool Active { get; set; }
@@ -89,6 +94,10 @@ public sealed class CinemaInvoiceDTO
 
 public sealed class CinemaTicketDTO
 {
+    public string Genre { get; set; } = "";
+    public string Poster { get; set; } = "";
+    public int DurationMinutes { get; set; }
+    public string SeatType { get; set; } = "";
     public int Id { get; set; }
     public string Movie { get; set; } = "";
     public string Room { get; set; } = "";

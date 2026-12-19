@@ -7,16 +7,29 @@ namespace Cinema.DAL.SqlServer;
 
 public sealed class DichVuDAL(SqlCinemaDatabase database)
 {
-    public List<CinemaServiceDTO> GetAll(bool onlyActive) => database.Read("""
-        SELECT MaDichVu, TenDichVu, DonGia, HinhAnh, TrangThai
+    private bool? _supportsDetails;
+    public bool SupportsDetails => _supportsDetails ??= database.Read("""
+        SELECT CASE WHEN COL_LENGTH('dbo.DichVu', 'LoaiDichVu') IS NOT NULL
+            AND COL_LENGTH('dbo.DichVu', 'MoTa') IS NOT NULL THEN 1 ELSE 0 END;
+        """, r => r.GetInt32(0) == 1).Single();
+
+    public List<CinemaServiceDTO> GetAll(bool onlyActive)
+    {
+        // The booking screen only needs the original five columns.
+        var details = !onlyActive && SupportsDetails ? ", LoaiDichVu, MoTa" : ", NULL, NULL";
+        return database.Read($"""
+        SELECT MaDichVu, TenDichVu, DonGia, HinhAnh, TrangThai{details}
         FROM dbo.DichVu
         WHERE @ChiDangBan = 0 OR TrangThai = 1
         ORDER BY TenDichVu, MaDichVu;
         """, r => new CinemaServiceDTO
         {
             Id = r.GetInt32(0), Name = r.GetString(1), Price = r.GetDecimal(2),
-            ImagePath = r.IsDBNull(3) ? null : r.GetString(3), Active = r.GetBoolean(4)
+            ImagePath = r.IsDBNull(3) ? null : r.GetString(3), Active = r.GetBoolean(4),
+            Category = r.IsDBNull(5) ? "" : r.GetString(5),
+            Description = r.IsDBNull(6) ? "" : r.GetString(6)
         }, new SqlParameter("@ChiDangBan", SqlDbType.Bit) { Value = onlyActive });
+    }
 
     public int Delete(int id)
     {
@@ -31,13 +44,22 @@ public sealed class DichVuDAL(SqlCinemaDatabase database)
         }
     }
 
-    public int Save(CinemaServiceDTO service) => database.Execute(service.Id == 0 ? """
-        INSERT INTO dbo.DichVu (TenDichVu, DonGia, HinhAnh, TrangThai)
-        VALUES (@Ten, @Gia, @Anh, @TrangThai);
-        """ : """
-        UPDATE dbo.DichVu SET TenDichVu = @Ten, DonGia = @Gia, HinhAnh = @Anh, TrangThai = @TrangThai
-        WHERE MaDichVu = @MaDichVu;
-        """, Int("@MaDichVu", service.Id), Text("@Ten", 100, service.Name),
-        Money("@Gia", service.Price), Text("@Anh", 500, service.ImagePath),
-        new SqlParameter("@TrangThai", SqlDbType.Bit) { Value = service.Active });
+    public int Save(CinemaServiceDTO service)
+    {
+        var columns = SupportsDetails ? ", LoaiDichVu, MoTa" : "";
+        var values = SupportsDetails ? ", @Loai, @MoTa" : "";
+        var changes = SupportsDetails ? ", LoaiDichVu = @Loai, MoTa = @MoTa" : "";
+        return database.Read(service.Id == 0 ? $"""
+            INSERT INTO dbo.DichVu (TenDichVu, DonGia, HinhAnh, TrangThai{columns})
+            VALUES (@Ten, @Gia, @Anh, @TrangThai{values});
+            SELECT CONVERT(int, SCOPE_IDENTITY());
+            """ : $"""
+            UPDATE dbo.DichVu SET TenDichVu = @Ten, DonGia = @Gia, HinhAnh = @Anh, TrangThai = @TrangThai{changes}
+            WHERE MaDichVu = @MaDichVu;
+            SELECT CASE WHEN @@ROWCOUNT = 1 THEN @MaDichVu ELSE 0 END;
+            """, r => r.GetInt32(0), Int("@MaDichVu", service.Id), Text("@Ten", 100, service.Name),
+            Money("@Gia", service.Price), Text("@Anh", 500, service.ImagePath),
+            Text("@Loai", 30, service.Category), Text("@MoTa", 500, service.Description),
+            new SqlParameter("@TrangThai", SqlDbType.Bit) { Value = service.Active }).Single();
+    }
 }

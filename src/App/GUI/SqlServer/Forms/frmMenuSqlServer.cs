@@ -108,11 +108,11 @@ public sealed partial class frmMenuSqlServer : CinemaForm
     // Các chức năng gốc của Kha
     private void BtnPhongChieu_Click(
         object? sender, EventArgs e)
-        => ShowPage(new frmPhongChieu(_session.Rooms));
+        => ShowPage(new frmPhongChieu(_session));
 
     private void BtnLichChieu_Click(
         object? sender, EventArgs e)
-        => ShowPage(new frmLichChieu(_session.Showtimes));
+        => ShowPage(new FormManagerSchedule(_session));
 
     private void BtnBapNuoc_Click(
         object? sender, EventArgs e)
@@ -123,9 +123,11 @@ public sealed partial class frmMenuSqlServer : CinemaForm
         => ShowPage(new frmLichChieu(
             _session.Showtimes, _session.Booking));
 
-    private void BtnVeCuaToi_Click(
-        object? sender, EventArgs e)
-        => ShowPage(new frmVeCuaToi(_session.Booking));
+    private async void BtnVeCuaToi_Click(object? sender, EventArgs e)
+    {
+        using var history = new frmVeCuaToi(_session.Booking);
+        await history.ShowInsideAsync(this);
+    }
 
     private void BtnDangXuat_Click(
         object? sender, EventArgs e)

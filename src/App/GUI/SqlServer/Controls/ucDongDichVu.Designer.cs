@@ -24,7 +24,7 @@ partial class ucDongDichVu
         tlpDongDichVu.Margin = new Padding(0);
         tlpDongDichVu.Padding = new Padding(6);
         tlpDongDichVu.Name = "tlpDongDichVu";
-        tlpDongDichVu.BackColor = Color.FromArgb(17, 21, 32);
+        tlpDongDichVu.BackColor = Color.FromArgb(22, 28, 52);
         tlpDongDichVu.AutoSize = false;
         tlpDongDichVu.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         tlpDongDichVu.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -35,7 +35,7 @@ partial class ucDongDichVu
         picDichVu.Size = new Size(58, 58);
         picDichVu.MinimumSize = new Size(58, 58);
         picDichVu.MaximumSize = new Size(58, 58);
-        picDichVu.BackColor = Color.FromArgb(17, 21, 32);
+        picDichVu.BackColor = Color.FromArgb(22, 28, 52);
         picDichVu.SizeMode = PictureBoxSizeMode.Zoom;
         picDichVu.Name = "picDichVu";
         lblTenDichVu.Text = "Tên dịch vụ";
@@ -85,8 +85,8 @@ partial class ucDongDichVu
         btnTangSoLuong.Text = "+";
         btnTangSoLuong.AutoSize = true;
         btnTangSoLuong.FlatStyle = FlatStyle.Flat;
-        btnTangSoLuong.BackColor = Color.FromArgb(38, 49, 71);
-        btnTangSoLuong.ForeColor = Color.FromArgb(241, 244, 250);
+        btnTangSoLuong.BackColor = Color.FromArgb(243, 234, 40);
+        btnTangSoLuong.ForeColor = Color.FromArgb(26, 26, 78);
         btnTangSoLuong.FlatAppearance.BorderColor = Color.FromArgb(53, 65, 89);
         btnTangSoLuong.UseVisualStyleBackColor = false;
         btnTangSoLuong.MinimumSize = new Size(0, 34);
@@ -100,7 +100,7 @@ partial class ucDongDichVu
         this.Margin = new Padding(3, 3, 3, 6);
         this.AutoScaleDimensions = new SizeF(96F, 96F);
         this.AutoScaleMode = AutoScaleMode.Dpi;
-        this.BackColor = Color.FromArgb(17, 21, 32);
+        this.BackColor = Color.FromArgb(22, 28, 52);
         this.ForeColor = Color.FromArgb(241, 244, 250);
         this.Name = "ucDongDichVu";
         this.Font = new Font("Segoe UI", 10F);

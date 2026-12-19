@@ -1,3 +1,4 @@
+#nullable enable
 using Cinema.BUS.SqlServer;
 using Cinema.DTO.SqlServer;
 
@@ -9,187 +10,196 @@ public sealed partial class frmLichChieu : CinemaForm
     private readonly DatVeBUS? _booking;
     private List<CinemaShowtimeDTO> _rows = [];
     private bool _ready;
+    private bool _binding;
 
     public frmLichChieu()
     {
         InitializeComponent();
-        dgvLichChieu.DefaultCellStyle.FormatProvider = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+        ButtonIcons.Attach(btnBack, ButtonIcons.Back);
+        ButtonIcons.Attach(btnTaiLai, ButtonIcons.Refresh);
+        movies.SizeChanged += (_, _) => FitMovieCards();
     }
 
-    public frmLichChieu(LichChieuBUS showtimes, DatVeBUS? booking = null) : this()
+    public frmLichChieu(LichChieuBUS showtimes, DatVeBUS booking) : this()
     {
         _showtimes = showtimes;
         _booking = booking;
-        Text = booking is null ? "Xếp lịch chiếu" : "Suất chiếu & Đặt vé";
-        btnThemSuat.Visible = btnSuaSuat.Visible = btnHuySuat.Visible = booking is null;
-        btnDatVe.Visible = booking is not null;
-        Shown += FrmLichChieu_Shown;
+        Shown += async (_, _) => await Reload();
     }
 
-    protected override Control WorkSurface => tlpChinh;
-
-    private async void FrmLichChieu_Shown(object? sender, EventArgs e)
+    private void BuildDays(DateTime today)
     {
-        bool loadedToday = await Work(_showtimes.Today, today => dtpNgayChieu.Value = today);
-        _ready = true;
-        if (loadedToday)
-            await Reload();
+        string[] names = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
+        for (int i = 0; i < 7; i++)
+        {
+            var day = today.AddDays(i);
+            var name = i switch { 0 => "Hôm nay", 1 => "Ngày mai", _ => names[(int)day.DayOfWeek] };
+            var button = BookingStyle.Action($"{name}\n{day:dd/MM}");
+            button.Tag = day;
+            button.BackColor = i == 0 ? BookingStyle.Yellow : BookingStyle.Tile;
+            button.ForeColor = i == 0 ? MainForm.Navy : CinemaTheme.Text;
+            button.AutoSize = false;
+            button.Dock = DockStyle.Fill;
+            button.Click += (_, _) => dtpNgayChieu.Value = day;
+            days.Controls.Add(button, i, 0);
+        }
     }
 
+    private void Back_Click(object? sender, EventArgs e) => ReturnToMenu();
     private async void BtnTaiLai_Click(object? sender, EventArgs e) => await Reload();
-    private async void BtnThemSuat_Click(object? sender, EventArgs e) => await Edit(null);
-    private async void BtnSuaSuat_Click(object? sender, EventArgs e)
-    {
-        if (CanEdit)
-            await Edit(Selected);
-    }
-
-    private async void BtnHuySuat_Click(object? sender, EventArgs e) => await CancelShowtime();
-    private async void BtnDatVe_Click(object? sender, EventArgs e) => await Book();
     private async void DtpNgayChieu_ValueChanged(object? sender, EventArgs e)
     {
-        if (_ready)
-            await Reload();
+        if (_ready) await Reload();
     }
 
     private void CboLocPhim_SelectedIndexChanged(object? sender, EventArgs e)
     {
-        if (_showtimes is not null)
-            ApplyFilter();
+        if (!_binding) ApplyFilter();
     }
 
-    private void DgvLichChieu_CurrentCellChanged(object? sender, EventArgs e)
+    private async Task Reload()
     {
-        btnSuaSuat.Enabled = btnHuySuat.Enabled = CanEdit;
-        btnDatVe.Enabled = Selected is not null;
-    }
-
-    private CinemaShowtimeDTO? Selected => dgvLichChieu.CurrentRow?.DataBoundItem as CinemaShowtimeDTO;
-    private bool CanEdit => Selected is { Status: "Sắp chiếu", SoldSeats: 0 };
-
-    private Task<bool> Reload()
-    {
-        var day = dtpNgayChieu.Value.Date;
-        return Work(() => _showtimes.GetForDay(day), rows =>
+        if (!_ready)
         {
-            _rows = rows;
-            int previous = (cboLocPhim.SelectedItem as CinemaMovieDTO)?.Id ?? 0;
-            var movies = rows.DistinctBy(r => r.MovieId).OrderBy(r => r.Movie, StringComparer.CurrentCulture)
-                .ThenBy(r => r.MovieId).Select(r => new CinemaMovieDTO
-                {
-                    Id = r.MovieId, Name = $"{r.Movie} · #{r.MovieId}"
-                }).ToList();
-            movies.Insert(0, new CinemaMovieDTO { Name = "Tất cả" });
-            cboLocPhim.DataSource = movies;
-            cboLocPhim.SelectedValue = movies.Any(m => m.Id == previous) ? previous : 0;
-            ApplyFilter();
-        });
+            _ready = await Work(_showtimes.Today, today =>
+            {
+                dtpNgayChieu.Value = today;
+                dtpNgayChieu.MinDate = today;
+                BuildDays(today);
+            });
+            if (!_ready)
+            {
+                lblCount.Text = "Không tải được lịch chiếu. Bấm Tải lại để thử lại.";
+                return;
+            }
+        }
+        var day = dtpNgayChieu.Value.Date;
+        foreach (Button tab in days.Controls)
+        {
+            bool selected = (DateTime)tab.Tag! == day;
+            tab.BackColor = selected ? BookingStyle.Yellow : BookingStyle.Tile;
+            tab.ForeColor = selected ? MainForm.Navy : CinemaTheme.Text;
+        }
+        ClearMovies();
+        _rows = [];
+        lblCount.Text = "Đang tải suất chiếu…";
+        if (!await Work(() => _showtimes.GetForDay(day), BindMovies))
+            lblCount.Text = "Không tải được lịch chiếu. Bấm Tải lại để thử lại.";
+    }
+
+    private void BindMovies(List<CinemaShowtimeDTO> rows)
+    {
+        _rows = rows;
+        int previous = (cboLocPhim.SelectedItem as CinemaMovieDTO)?.Id ?? 0;
+        var options = rows.DistinctBy(r => r.MovieId).OrderBy(r => r.Movie)
+            .Select(r => new CinemaMovieDTO { Id = r.MovieId, Name = r.Movie }).ToList();
+        options.Insert(0, new CinemaMovieDTO { Name = "Tất cả phim" });
+        _binding = true;
+        cboLocPhim.DataSource = options;
+        cboLocPhim.SelectedValue = options.Any(m => m.Id == previous) ? previous : 0;
+        _binding = false;
+        ApplyFilter();
+    }
+
+    private void ClearMovies()
+    {
+        while (movies.Controls.Count > 0) movies.Controls[0].Dispose();
+        movies.RowStyles.Clear();
+        movies.RowCount = 0;
     }
 
     private void ApplyFilter()
     {
-        dgvLichChieu.DataSource = cboLocPhim.SelectedItem is CinemaMovieDTO { Id: > 0 } movie
-            ? _rows.Where(r => r.MovieId == movie.Id).ToList() : _rows;
-    }
-
-    private async Task Edit(CinemaShowtimeDTO? showtime)
-    {
-        List<CinemaMovieDTO> movies = [];
-        List<CinemaRoomDTO> rooms = [];
-        if (!await Work(() => (_showtimes.GetMovies(), _showtimes.GetAvailableRooms()),
-                data => (movies, rooms) = data))
-            return;
-        if (movies.Count == 0 || rooms.Count == 0)
+        int id = (cboLocPhim.SelectedItem as CinemaMovieDTO)?.Id ?? 0;
+        var groups = _rows.Where(r => id == 0 || r.MovieId == id)
+            .OrderBy(r => r.Start).GroupBy(r => r.MovieId).ToList();
+        lblCount.Text = groups.Count == 0 ? "Chưa có suất chiếu. Hãy chọn ngày khác."
+            : $"{groups.Count} phim   ·   {groups.Sum(g => g.Count())} suất   /   Chọn giờ để xem sơ đồ ghế";
+        movies.SuspendLayout();
+        ClearMovies();
+        viewport.AutoScrollPosition = Point.Empty;
+        foreach (var group in groups)
         {
-            MessageBox.Show(this, "Cần phim đang chiếu và phòng hoạt động đã có sơ đồ ghế.");
-            return;
-        }
-
-        using var editor = new frmChinhSuaSuatChieu
-        {
-            Text = showtime is null ? "Thêm suất chiếu" : "Sửa suất chiếu"
-        };
-        var movie = editor.Movie;
-        var room = editor.Room;
-        var start = editor.StartTime;
-        var end = editor.EndTime;
-        var price = editor.Price;
-        movie.DataSource = movies;
-        room.DataSource = rooms;
-        start.Value = showtime?.Start ?? dtpNgayChieu.Value.Date.AddHours(19);
-        price.Value = showtime?.BasePrice ?? 70000;
-        if (showtime is not null)
-        {
-            movie.SelectedValue = showtime.MovieId;
-            room.SelectedValue = showtime.RoomId;
-        }
-
-        DateTime ReadStart() => new(start.Value.Year, start.Value.Month, start.Value.Day,
-            start.Value.Hour, start.Value.Minute, 0);
-
-        void UpdatePreview()
-        {
-            try
+            var card = new TableLayoutPanel
             {
-                end.Text = movie.SelectedItem is CinemaMovieDTO option
-                    ? LichChieuBUS.CalculateEnd(ReadStart(), option.DurationMinutes).ToString("dd/MM/yyyy HH:mm") : "—";
-                editor.SaveButton.Enabled = movie.SelectedItem is CinemaMovieDTO && room.SelectedItem is CinemaRoomDTO;
-            }
-            catch (ArgumentException)
+                Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2,
+                Margin = new Padding(0, 0, 0, LogicalToDeviceUnits(12)),
+                Padding = new Padding(LogicalToDeviceUnits(14)), BackColor = BookingStyle.Card
+            };
+            var film = group.First();
+            var poster = BookingStyle.Poster(film.Poster, film.Movie);
+            card.Controls.Add(poster, 0, 0);
+            card.SetRowSpan(poster, 2);
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, LogicalToDeviceUnits(126)));
+            card.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            card.RowStyles.Add(new RowStyle(SizeType.Absolute, title.Font.Height + LogicalToDeviceUnits(10)));
+            card.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            card.Controls.Add(new Label
             {
-                end.Text = "Thời gian ngoài phạm vi";
-                editor.SaveButton.Enabled = false;
+                Text = film.Movie, UseMnemonic = false, AutoEllipsis = true, Dock = DockStyle.Fill, ForeColor = CinemaTheme.Text,
+                Font = title.Font, Margin = new Padding(3, 0, 0, 8)
+            }, 1, 0);
+            var slots = new FlowLayoutPanel { Dock = DockStyle.Fill, Margin = Padding.Empty, WrapContents = true };
+            card.Controls.Add(slots, 1, 1);
+            foreach (var slot in group)
+            {
+                var button = BookingStyle.Action($"{slot.Start:HH:mm} – {slot.End:HH:mm}   ·   {slot.Room}\nTừ {CinemaTheme.Amount(slot.BasePrice)}");
+                button.UseMnemonic = false;
+                button.Cursor = Cursors.Hand;
+                button.Tag = slot.Id;
+                button.Padding = new Padding(LogicalToDeviceUnits(10), LogicalToDeviceUnits(6),
+                    LogicalToDeviceUnits(10), LogicalToDeviceUnits(6));
+                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(71, 64, 133);
+                button.Click += async (_, _) => await Book(slot);
+                slots.Controls.Add(button);
+            }
+            movies.RowStyles.Add(new RowStyle(SizeType.Absolute, 1));
+            movies.Controls.Add(card, 0, movies.RowCount++);
+        }
+        FitMovieCards();
+        movies.ResumeLayout(true);
+    }
+
+    private bool _fitting;
+    private void FitMovieCards()
+    {
+        if (_fitting || movies.IsDisposed || movies.ClientSize.Width <= 0) return;
+        _fitting = true;
+        movies.SuspendLayout();
+        try
+        {
+            for (int i = 0; i < movies.RowCount; i++)
+            {
+                if (movies.GetControlFromPosition(0, i) is not TableLayoutPanel card ||
+                    card.GetControlFromPosition(1, 1) is not FlowLayoutPanel slots) continue;
+                int width = Math.Max(1, movies.ClientSize.Width - card.Padding.Horizontal - (int)card.ColumnStyles[0].Width);
+                var size = slots.GetPreferredSize(new Size(width, 0));
+                movies.RowStyles[i].Height = card.Padding.Vertical + card.Margin.Vertical
+                    + Math.Max(LogicalToDeviceUnits(156), card.RowStyles[0].Height + size.Height);
             }
         }
-
-        start.ValueChanged += (_, _) => UpdatePreview();
-        movie.SelectedIndexChanged += (_, _) => UpdatePreview();
-        room.SelectedIndexChanged += (_, _) => UpdatePreview();
-        UpdatePreview();
-        editor.SaveButton.Click += async (_, _) =>
+        finally
         {
-            if (movie.SelectedItem is not CinemaMovieDTO option || room.SelectedItem is not CinemaRoomDTO roomOption)
-                return;
-            var begins = ReadStart();
-            var ends = LichChieuBUS.CalculateEnd(begins, option.DurationMinutes);
-            var amount = price.Value;
-            if (await editor.Work(() => _showtimes.Save(showtime?.Id ?? 0, option.Id, roomOption.Id, begins, ends, amount)))
-                editor.DialogResult = DialogResult.OK;
-        };
-        if (editor.ShowDialog(this) != DialogResult.OK)
-            return;
-        if (dtpNgayChieu.Value.Date != start.Value.Date)
-            dtpNgayChieu.Value = start.Value.Date;
-        else
-            await Reload();
+            movies.ResumeLayout(true);
+            _fitting = false;
+        }
     }
 
-    private async Task CancelShowtime()
+    private async Task Book(CinemaShowtimeDTO showtime)
     {
-        if (!CanEdit || Selected is not CinemaShowtimeDTO showtime)
-            return;
-
-        if (MessageBox.Show(this, $"Hủy suất {showtime.Id} của phim {showtime.Movie}?",
-                "Hủy suất chiếu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes
-            && await Work(() => _showtimes.Cancel(showtime.Id)))
-            await Reload();
-    }
-
-    private async Task Book()
-    {
-        if (_booking is null || Selected is not CinemaShowtimeDTO showtime)
-            return;
-
+        if (_booking is null) return;
         var sameMovie = _rows.Where(row => row.MovieId == showtime.MovieId).OrderBy(row => row.Start).ToList();
         using var form = new frmBanVe(_booking, showtime.Id, sameMovie);
-        if (form.ShowDialog(this) == DialogResult.OK && form.InvoiceId is int id)
+        var result = await form.ShowInsideAsync(this);
+        if (IsDisposed) return;
+        if (result == DialogResult.OK && form.InvoiceId is int id)
         {
             await Work(() => _booking.GetInvoice(id), invoice =>
             {
                 using var ticket = new frmInVe(invoice);
-                ticket.ShowDialog(this);
+                ticket.ShowDialog(TopLevelControl);
             });
         }
-        await Reload();
+        if (!IsDisposed) await Reload();
     }
 }
