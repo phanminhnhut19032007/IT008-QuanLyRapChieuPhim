@@ -9,6 +9,7 @@ namespace Cinema.Controls
     public class MovieTabBar : UserControl
     {
         public event    Action<int>? TabChanged;
+        private int selectedTab = 1;
         private readonly Label lblDangChieu;
         private readonly Label lblSapChieu;
         private readonly Panel indicator; // Thanh gạch chân màu vàng
@@ -53,13 +54,27 @@ namespace Cinema.Controls
             Controls.Add(lblDangChieu);
             Controls.Add(lblSapChieu);
             Controls.Add(indicator);
+            SizeChanged += (_, _) =>
+            {
+                int half = ClientSize.Width / 2;
+                lblDangChieu.Width = half;
+                lblSapChieu.SetBounds(half, 0, ClientSize.Width - half, Height - 4);
+                PositionIndicator();
+            };
 
         }
+        private void PositionIndicator()
+        {
+            var tab = selectedTab == 1 ? lblDangChieu : lblSapChieu;
+            indicator.SetBounds(tab.Left, Height - 4, tab.Width, 4);
+        }
+
         public void SelectTab(int index_)
         {
-             if(index_ == 1)
+            selectedTab = index_;
+            PositionIndicator();
+            if(index_ == 1)
              {
-                indicator.Left = 0;
                 lblDangChieu.BackColor = ActiveBg;    // Nền tím đậm cho tab đang chọn
                 lblDangChieu.ForeColor = ActiveText;
                 lblSapChieu.BackColor = InactiveBg;   // Nền tối cho tab còn lại
@@ -67,7 +82,6 @@ namespace Cinema.Controls
             }
              if(index_ == 2)
              {
-                indicator.Left = Width / 2;
                 lblDangChieu.BackColor = InactiveBg;
                 lblDangChieu.ForeColor = InactiveText;
                 lblSapChieu.BackColor = ActiveBg;

@@ -16,7 +16,8 @@ namespace Cinema.Controls
 
             var picBanner = new PictureBox
             {
-                Bounds = new Rectangle(0, 0, 1100, 180),
+                Dock = DockStyle.Top,
+                Height = 180,
                 SizeMode = PictureBoxSizeMode.StretchImage,
                 BackColor = Color.FromArgb(20, 24, 40)
             };
@@ -41,6 +42,16 @@ namespace Cinema.Controls
             // 3. Dòng địa chỉ kèm icon ghim vị trí bên dưới
             Controls.Add(lblTitle);
             Controls.Add(picBanner);
+
+            void FitBanner()
+            {
+                picBanner.Height = Math.Max(1, ClientSize.Width / 6);
+                Height = picBanner.Height + 20;
+                lblTitle.Location = new Point((ClientSize.Width - lblTitle.Width) / 2,
+                    (picBanner.Height - lblTitle.Height) / 2);
+            }
+            SizeChanged += (_, _) => FitBanner();
+            FitBanner();
             
         }
 

@@ -55,11 +55,11 @@ partial class frmBanVe
         tlpChinh.Margin = new Padding(0);
         tlpChinh.ColumnCount = 1;
         tlpChinh.RowCount = 3;
-        tlpChinh.BackColor = Color.FromArgb(26, 26, 78);
+        tlpChinh.BackColor = Color.FromArgb(13, 19, 33);
         tlpChinh.Padding = new Padding(16, 0, 16, 16);
         tlpChinh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        tlpChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 66F));
-        tlpChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 58F));
+        tlpChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 55F));
+        tlpChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 49F));
         tlpChinh.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         top.Name = "top";
@@ -89,10 +89,10 @@ partial class frmBanVe
         btnTaiLai.FlatAppearance.BorderSize = 0;
         btnTaiLai.Cursor = Cursors.Hand;
         btnTaiLai.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-        btnTaiLai.BackColor = Color.FromArgb(55, 65, 100);
+        btnTaiLai.BackColor = Color.FromArgb(45, 62, 86);
         btnTaiLai.ForeColor = Color.FromArgb(246, 248, 255);
         btnTaiLai.UseVisualStyleBackColor = false;
-        btnTaiLai.Margin = new Padding(3, 14, 3, 14);
+        btnTaiLai.Margin = new Padding(3, 10, 3, 10);
         top.Controls.Add(btnTaiLai, 1, 0);
 
         slotBar.Name = "slotBar";
@@ -100,7 +100,7 @@ partial class frmBanVe
         slotBar.Margin = new Padding(0);
         slotBar.ColumnCount = 2;
         slotBar.RowCount = 1;
-        slotBar.BackColor = Color.FromArgb(44, 34, 85);
+        slotBar.BackColor = Color.FromArgb(24, 34, 51);
         slotBar.Padding = new Padding(12, 0, 10, 0);
         tlpChinh.Controls.Add(slotBar, 0, 1);
         slotBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43F));
@@ -132,7 +132,7 @@ partial class frmBanVe
         body.Padding = new Padding(0, 12, 0, 0);
         tlpChinh.Controls.Add(body, 0, 2);
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 324F));
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 308F));
         body.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         stage.Name = "stage";
@@ -145,13 +145,13 @@ partial class frmBanVe
         tlpChonGhe.Margin = new Padding(0);
         tlpChonGhe.ColumnCount = 1;
         tlpChonGhe.RowCount = 3;
-        tlpChonGhe.BackColor = Color.FromArgb(44, 34, 85);
+        tlpChonGhe.BackColor = Color.FromArgb(24, 34, 51);
         tlpChonGhe.Padding = new Padding(10, 0, 10, 0);
         stage.Controls.Add(tlpChonGhe);
         tlpChonGhe.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        tlpChonGhe.RowStyles.Add(new RowStyle(SizeType.Absolute, 44F));
+        tlpChonGhe.RowStyles.Add(new RowStyle(SizeType.Absolute, 38F));
         tlpChonGhe.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        tlpChonGhe.RowStyles.Add(new RowStyle(SizeType.Absolute, 42F));
+        tlpChonGhe.RowStyles.Add(new RowStyle(SizeType.Absolute, 48F));
 
         lblChonGhe.Name = "lblChonGhe";
         lblChonGhe.Dock = DockStyle.Fill;
@@ -159,26 +159,28 @@ partial class frmBanVe
         lblChonGhe.UseMnemonic = false;
         lblChonGhe.AutoEllipsis = true;
         lblChonGhe.TextAlign = ContentAlignment.MiddleLeft;
-        lblChonGhe.ForeColor = Color.FromArgb(243, 234, 40);
+        lblChonGhe.ForeColor = Color.FromArgb(255, 189, 53);
         lblChonGhe.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
         tlpChonGhe.Controls.Add(lblChonGhe, 0, 0);
 
         pnlSoDoGhe.Name = "pnlSoDoGhe";
         pnlSoDoGhe.Dock = DockStyle.Fill;
         pnlSoDoGhe.Margin = new Padding(0);
-        pnlSoDoGhe.BackColor = Color.FromArgb(26, 26, 78);
+        pnlSoDoGhe.BackColor = Color.FromArgb(13, 19, 33);
         tlpChonGhe.Controls.Add(pnlSoDoGhe, 0, 1);
 
         legend.Name = "legend";
         legend.Dock = DockStyle.Fill;
         legend.Margin = new Padding(0);
-        legend.ColumnCount = 4;
+        legend.ColumnCount = 6;
         legend.RowCount = 1;
         tlpChonGhe.Controls.Add(legend, 0, 2);
-        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26F));
+        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18F));
+        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16F));
         legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20F));
-        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26F));
-        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28F));
+        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18F));
+        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 14F));
+        legend.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 14F));
         legend.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         key0.Name = "key0";
@@ -187,7 +189,7 @@ partial class frmBanVe
         key0.UseMnemonic = false;
         key0.AutoEllipsis = true;
         key0.TextAlign = ContentAlignment.MiddleLeft;
-        key0.ForeColor = Color.FromArgb(246, 248, 255);
+        key0.ForeColor = Color.FromArgb(190, 206, 227);
         key0.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
         key0.TextAlign = ContentAlignment.MiddleCenter;
         legend.Controls.Add(key0, 0, 0);
@@ -198,7 +200,7 @@ partial class frmBanVe
         key1.UseMnemonic = false;
         key1.AutoEllipsis = true;
         key1.TextAlign = ContentAlignment.MiddleLeft;
-        key1.ForeColor = Color.FromArgb(243, 234, 40);
+        key1.ForeColor = Color.FromArgb(255, 189, 53);
         key1.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
         key1.TextAlign = ContentAlignment.MiddleCenter;
         legend.Controls.Add(key1, 1, 0);
@@ -209,10 +211,28 @@ partial class frmBanVe
         key2.UseMnemonic = false;
         key2.AutoEllipsis = true;
         key2.TextAlign = ContentAlignment.MiddleLeft;
-        key2.ForeColor = Color.FromArgb(246, 158, 170);
+        key2.ForeColor = Color.FromArgb(146, 165, 190);
         key2.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
         key2.TextAlign = ContentAlignment.MiddleCenter;
-        legend.Controls.Add(key2, 2, 0);
+        legend.Controls.Add(key2, 4, 0);
+        keyPair = new Label();
+        keyPair.Name = "keyPair";
+        keyPair.Dock = DockStyle.Fill;
+        keyPair.Text = "■ Đôi";
+        keyPair.TextAlign = ContentAlignment.MiddleCenter;
+        keyPair.AutoEllipsis = true;
+        keyPair.ForeColor = Color.FromArgb(255, 110, 140);
+        keyPair.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+        legend.Controls.Add(keyPair, 2, 0);
+        keyBlocked = new Label();
+        keyBlocked.Name = "keyBlocked";
+        keyBlocked.Dock = DockStyle.Fill;
+        keyBlocked.Text = "! Bảo trì";
+        keyBlocked.TextAlign = ContentAlignment.MiddleCenter;
+        keyBlocked.AutoEllipsis = true;
+        keyBlocked.ForeColor = Color.FromArgb(238, 163, 150);
+        keyBlocked.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+        legend.Controls.Add(keyBlocked, 5, 0);
 
         key3.Name = "key3";
         key3.Dock = DockStyle.Fill;
@@ -220,7 +240,7 @@ partial class frmBanVe
         key3.UseMnemonic = false;
         key3.AutoEllipsis = true;
         key3.TextAlign = ContentAlignment.MiddleLeft;
-        key3.ForeColor = Color.FromArgb(86, 227, 178);
+        key3.ForeColor = Color.FromArgb(66, 226, 241);
         key3.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
         key3.TextAlign = ContentAlignment.MiddleCenter;
         legend.Controls.Add(key3, 3, 0);
@@ -230,7 +250,7 @@ partial class frmBanVe
         tlpThanhToan.Margin = new Padding(0);
         tlpThanhToan.ColumnCount = 1;
         tlpThanhToan.RowCount = 2;
-        tlpThanhToan.BackColor = Color.FromArgb(44, 34, 85);
+        tlpThanhToan.BackColor = Color.FromArgb(24, 34, 51);
         tlpThanhToan.Padding = new Padding(10, 0, 10, 10);
         stage.Controls.Add(tlpThanhToan);
         tlpThanhToan.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
@@ -243,7 +263,7 @@ partial class frmBanVe
         lblBapNuoc.UseMnemonic = false;
         lblBapNuoc.AutoEllipsis = true;
         lblBapNuoc.TextAlign = ContentAlignment.MiddleLeft;
-        lblBapNuoc.ForeColor = Color.FromArgb(243, 234, 40);
+        lblBapNuoc.ForeColor = Color.FromArgb(255, 189, 53);
         lblBapNuoc.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
         tlpThanhToan.Controls.Add(lblBapNuoc, 0, 0);
 
@@ -269,7 +289,7 @@ partial class frmBanVe
         receipt.Margin = new Padding(0);
         receipt.ColumnCount = 1;
         receipt.RowCount = 9;
-        receipt.BackColor = Color.FromArgb(44, 34, 85);
+        receipt.BackColor = Color.FromArgb(24, 34, 51);
         receipt.Padding = new Padding(14, 0, 14, 12);
         body.Controls.Add(receipt, 1, 0);
         receipt.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
@@ -285,11 +305,11 @@ partial class frmBanVe
 
         lblDonHang.Name = "lblDonHang";
         lblDonHang.Dock = DockStyle.Fill;
-        lblDonHang.Text = "ĐƠN HÀNG CỦA BẠN";
+        lblDonHang.Text = "THÔNG TIN ĐẶT VÉ";
         lblDonHang.UseMnemonic = false;
         lblDonHang.AutoEllipsis = true;
         lblDonHang.TextAlign = ContentAlignment.MiddleLeft;
-        lblDonHang.ForeColor = Color.FromArgb(243, 234, 40);
+        lblDonHang.ForeColor = Color.FromArgb(255, 189, 53);
         lblDonHang.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
         receipt.Controls.Add(lblDonHang, 0, 0);
 
@@ -320,7 +340,7 @@ partial class frmBanVe
         btnClear.FlatAppearance.BorderSize = 0;
         btnClear.Cursor = Cursors.Hand;
         btnClear.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-        btnClear.BackColor = Color.FromArgb(55, 65, 100);
+        btnClear.BackColor = Color.FromArgb(45, 62, 86);
         btnClear.ForeColor = Color.FromArgb(246, 248, 255);
         btnClear.UseVisualStyleBackColor = false;
         btnClear.Margin = new Padding(1, 1, 1, 2);
@@ -328,7 +348,7 @@ partial class frmBanVe
 
         lstVeDangChon.Name = "lstVeDangChon";
         lstVeDangChon.Dock = DockStyle.Fill;
-        lstVeDangChon.BackColor = Color.FromArgb(26, 26, 78);
+        lstVeDangChon.BackColor = Color.FromArgb(13, 19, 33);
         lstVeDangChon.BorderStyle = BorderStyle.None;
         lstVeDangChon.IntegralHeight = false;
         lstVeDangChon.HorizontalScrollbar = true;
@@ -364,7 +384,7 @@ partial class frmBanVe
         lblTongTien.UseMnemonic = false;
         lblTongTien.AutoEllipsis = true;
         lblTongTien.TextAlign = ContentAlignment.MiddleLeft;
-        lblTongTien.ForeColor = Color.FromArgb(243, 234, 40);
+        lblTongTien.ForeColor = Color.FromArgb(255, 189, 53);
         lblTongTien.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
         receipt.Controls.Add(lblTongTien, 0, 5);
 
@@ -385,8 +405,8 @@ partial class frmBanVe
         btnNext.FlatAppearance.BorderSize = 0;
         btnNext.Cursor = Cursors.Hand;
         btnNext.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-        btnNext.BackColor = Color.FromArgb(243, 234, 40);
-        btnNext.ForeColor = Color.FromArgb(26, 26, 78);
+        btnNext.BackColor = Color.FromArgb(255, 189, 53);
+        btnNext.ForeColor = Color.FromArgb(13, 19, 33);
         btnNext.UseVisualStyleBackColor = false;
         btnNext.Enabled = false;
         receipt.Controls.Add(btnNext, 0, 7);
@@ -398,7 +418,7 @@ partial class frmBanVe
         btnPrevious.FlatAppearance.BorderSize = 0;
         btnPrevious.Cursor = Cursors.Hand;
         btnPrevious.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-        btnPrevious.BackColor = Color.FromArgb(55, 65, 100);
+        btnPrevious.BackColor = Color.FromArgb(45, 62, 86);
         btnPrevious.ForeColor = Color.FromArgb(246, 248, 255);
         btnPrevious.UseVisualStyleBackColor = false;
         receipt.Controls.Add(btnPrevious, 0, 8);
@@ -440,6 +460,7 @@ partial class frmBanVe
     private TableLayoutPanel tlpChonGhe;
     private Label lblChonGhe;
     private Panel pnlSoDoGhe;
+    private Label keyPair, keyBlocked;
     private TableLayoutPanel legend;
     private Label key0;
     private Label key1;

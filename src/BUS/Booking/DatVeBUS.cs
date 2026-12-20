@@ -32,9 +32,12 @@ public sealed class DatVeBUS
     public CinemaOrderDTO Quote(CinemaShowtimeDTO showtime, IReadOnlyList<CinemaSeatDTO> seats,
         IReadOnlyList<CinemaServiceLineDTO> services)
     {
-        if (showtime.Id <= 0 || seats.Any(seat => seat.Id <= 0 || seat.Sold)
+        if (showtime.Id <= 0 || seats.Any(seat => seat.Id <= 0 || !seat.Available)
             || seats.Select(seat => seat.Id).Distinct().Count() != seats.Count)
             throw new ArgumentException("Danh sách ghế không hợp lệ.");
+        if (seats.Any(s => (s.Type == "Đôi") != (s.Side != PairSide.None)
+            || (s.Side != PairSide.None && !seats.Any(s.IsPartnerOf))))
+            throw new ArgumentException("Ghế đôi phải được đặt theo cặp.");
         if (services.Any(service => service.Id <= 0 || service.Quantity <= 0)
             || services.Select(service => service.Id).Distinct().Count() != services.Count)
             throw new ArgumentException("Danh sách dịch vụ không hợp lệ.");

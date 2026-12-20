@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 namespace QuanLyRapChieuPhim.GUI
 {
-    public partial class frmLichSuVe : Form
+    public partial class frmLichSuVe : Cinema.GUI.Forms.SqlServer.CinemaForm
     {
         // Biến lưu phần trăm tiến độ (từ 0.0f đến 1.0f)
         private float tyLeDiem = 0f;
@@ -24,7 +24,7 @@ namespace QuanLyRapChieuPhim.GUI
             label4.Click += (s, e) =>
             {
                 this.DialogResult = DialogResult.Retry;
-                this.Close();
+                ReturnToMenu();
             };
             this.DoubleBuffered = true;
 
@@ -35,7 +35,57 @@ namespace QuanLyRapChieuPhim.GUI
             BatDoubleBuffer(panel5);
             BatDoubleBuffer(panel6);
             dtpNgaySinh.ShowCheckBox = true;
+            panel1.SizeChanged += ResizeProfile;
+            DpiChangedAfterParent += ResizeProfile;
+            ResizeProfile(this, EventArgs.Empty);
+        }
 
+        internal static async Task ShowProfileAsync(Form host)
+        {
+            DialogResult result;
+            using (var profile = new frmLichSuVe())
+                result = await profile.ShowInsideAsync(host);
+            if (result == DialogResult.Retry && !host.IsDisposed)
+            {
+                host.DialogResult = DialogResult.Retry;
+                host.Close();
+            }
+        }
+
+        private void BtnQuayLai_Click(object sender, EventArgs e) => ReturnToMenu();
+
+        private void ResizeProfile(object sender, EventArgs e)
+        {
+            int gap = LogicalToDeviceUnits(18);
+            int available = panel1.Width - SystemInformation.VerticalScrollBarWidth;
+            int width = Math.Clamp(available - panel2.Width - 3 * gap,
+                LogicalToDeviceUnits(375), LogicalToDeviceUnits(920));
+            int left = Math.Max(gap, (available - panel2.Width - gap - width) / 2);
+            int x = panel1.AutoScrollPosition.X + left;
+            int y = panel1.AutoScrollPosition.Y + gap;
+            panel1.SuspendLayout();
+            try
+            {
+                panel2.Location = new Point(x, y);
+                int main = panel2.Right + gap;
+                label8.Location = new Point(main, y);
+                panel5.SetBounds(main, label8.Bottom + gap, width, panel5.Height);
+                panel6.SetBounds(main, panel5.Bottom + gap, width, panel6.Height);
+                int gridHeight = Math.Max(LogicalToDeviceUnits(270),
+                    panel1.Height - label8.Height - 3 * gap - panel1.AutoScrollMargin.Height);
+                dataGridView1.SetBounds(main, panel5.Top, width, gridHeight);
+
+                int fieldWidth = (width - 3 * gap) / 2;
+                textBox1.Left = textBox3.Left = label10.Left = label11.Left = gap;
+                dtpNgaySinh.Left = textBox4.Left = label12.Left = label13.Left = 2 * gap + fieldWidth;
+                textBox1.Width = textBox3.Width = textBox4.Width = dtpNgaySinh.Width = fieldWidth;
+                foreach (var input in new[] { textBox5, textBox6, textBox7 })
+                {
+                    input.Left = gap;
+                    input.Width = width - 2 * gap;
+                }
+            }
+            finally { panel1.ResumeLayout(true); }
         }
 
         private void BatDoubleBuffer(Control ctrl)
@@ -182,8 +232,8 @@ namespace QuanLyRapChieuPhim.GUI
         {
             ChonTabMenu(label5); // Mặc định chọn tab "Thông tin cá nhân"
             label1.Text = Session.TenDangNhap ?? string.Empty;
+            ResizeProfile(sender, e);
             HienThiThongTinCaNhan();
-            HienThiDanhSachChiTietVe();
         }
 
         private void panel2_Paint(object sender, PaintEventArgs e)
@@ -331,6 +381,7 @@ namespace QuanLyRapChieuPhim.GUI
         private void label7_Click(object sender, EventArgs e)
         {
             ChonTabMenu(label7);
+            HienThiDanhSachChiTietVe();
             label8.Text = "LỊCH SỬ MUA HÀNG";
             panel5.Visible = false;
             panel6.Visible = false;

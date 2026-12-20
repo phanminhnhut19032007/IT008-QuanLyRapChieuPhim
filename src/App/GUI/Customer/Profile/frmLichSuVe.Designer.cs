@@ -31,6 +31,7 @@
             DataGridViewCellStyle dataGridViewCellStyle1 = new DataGridViewCellStyle();
             DataGridViewCellStyle dataGridViewCellStyle2 = new DataGridViewCellStyle();
             tableLayoutPanel1 = new TableLayoutPanel();
+            btnQuayLai = new Button();
             panel1 = new Panel();
             dataGridView1 = new DataGridView();
             MaVe = new DataGridViewTextBoxColumn();
@@ -87,23 +88,41 @@
             // 
             // tableLayoutPanel1
             // 
-            tableLayoutPanel1.AutoSize = true;
+            tableLayoutPanel1.BackColor = Color.FromArgb(30, 26, 69);
             tableLayoutPanel1.ColumnCount = 1;
             tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+            tableLayoutPanel1.Controls.Add(btnQuayLai, 0, 0);
             tableLayoutPanel1.Controls.Add(panel1, 0, 1);
             tableLayoutPanel1.Dock = DockStyle.Fill;
             tableLayoutPanel1.Location = new Point(0, 0);
             tableLayoutPanel1.Name = "tableLayoutPanel1";
             tableLayoutPanel1.RowCount = 2;
-            tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 1.18870723F));
-            tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 98.8112946F));
+            tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
+            tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
             tableLayoutPanel1.Size = new Size(1262, 673);
             tableLayoutPanel1.TabIndex = 0;
+            //
+            // btnQuayLai
+            //
+            btnQuayLai.BackColor = Color.FromArgb(52, 64, 110);
+            btnQuayLai.Cursor = Cursors.Hand;
+            btnQuayLai.Dock = DockStyle.Left;
+            btnQuayLai.FlatAppearance.BorderSize = 0;
+            btnQuayLai.FlatStyle = FlatStyle.Flat;
+            btnQuayLai.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btnQuayLai.ForeColor = Color.White;
+            btnQuayLai.Margin = new Padding(18, 10, 0, 8);
+            btnQuayLai.Name = "btnQuayLai";
+            btnQuayLai.Size = new Size(142, 44);
+            btnQuayLai.TabIndex = 0;
+            btnQuayLai.Text = "←  Quay lại";
+            btnQuayLai.UseVisualStyleBackColor = false;
+            btnQuayLai.Click += BtnQuayLai_Click;
             // 
             // panel1
             // 
             panel1.AutoScroll = true;
-            panel1.AutoScrollMargin = new Size(0, 40);
+            panel1.AutoScrollMargin = new Size(0, 16);
             panel1.BackColor = Color.FromArgb(30, 26, 69);
             panel1.Controls.Add(dataGridView1);
             panel1.Controls.Add(panel6);
@@ -595,17 +614,16 @@
             // 
             AutoScaleDimensions = new SizeF(11F, 28F);
             AutoScaleMode = AutoScaleMode.Font;
-            AutoScroll = true;
+            CancelButton = btnQuayLai;
+            btnQuayLai.DialogResult = DialogResult.None;
             BackgroundImageLayout = ImageLayout.Stretch;
             ClientSize = new Size(1262, 673);
             Controls.Add(tableLayoutPanel1);
             DoubleBuffered = true;
             Font = new Font("Segoe UI", 12F);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
             Margin = new Padding(4);
-            MaximizeBox = false;
             Name = "frmLichSuVe";
-            Text = "frmLichSuVe";
+            Text = "Thông tin cá nhân";
             Load += frmLichSuVe_Load;
             tableLayoutPanel1.ResumeLayout(false);
             panel1.ResumeLayout(false);
@@ -625,6 +643,7 @@
         #endregion
 
         private TableLayoutPanel tableLayoutPanel1;
+        private Button btnQuayLai;
         private Panel panel1;
         private Panel panel2;
         private Panel panel3;

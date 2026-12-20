@@ -77,7 +77,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
                 WHERE MaPhim = @MaPhim AND TrangThai = N'Đang chiếu' AND ThoiLuong = @ThoiLuong)
             AND EXISTS (SELECT 1 FROM dbo.PhongChieu WITH (HOLDLOCK)
                 WHERE MaPhong = @MaPhong AND TrangThai = N'Hoạt động')
-            AND EXISTS (SELECT 1 FROM dbo.Ghe WITH (HOLDLOCK) WHERE MaPhong = @MaPhong)
+            AND EXISTS (SELECT 1 FROM dbo.Ghe WITH (HOLDLOCK) WHERE MaPhong = @MaPhong AND BoTrong = 0 AND BiKhoa = 0)
             """;
 
         return database.Execute((showtime.Id == 0 ? """

@@ -47,7 +47,7 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
             WHERE MaHoaDon = @MaHoaDon AND MaKH = @MaKH AND TrangThaiThanhToan = N'Đã thanh toán';
 
             SELECT v.MaVe, ph.TenPhim, p.TenPhong, lc.ThoiGianBatDau, lc.TrangThai, g.TenGhe, v.GiaVe,
-                   g.LoaiGhe, ph.Poster, ph.ThoiLuong,
+                   COALESCE(v.LoaiGheLucDat, g.LoaiGhe), ph.Poster, ph.ThoiLuong,
                    (SELECT STRING_AGG(CAST(t.TenTheLoai AS nvarchar(max)), N', ')
                     FROM dbo.Phim_TheLoai pt JOIN dbo.TheLoai t ON pt.MaTheLoai = t.MaTheLoai
                     WHERE pt.MaPhim = ph.MaPhim)

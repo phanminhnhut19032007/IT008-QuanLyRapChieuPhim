@@ -21,8 +21,6 @@ namespace Cinema
         public static Color Bg = Color.FromArgb(245, 245, 245);
         public static Color RedPrimary = Color.FromArgb(198, 40, 40);
 
-        private readonly MovieBUS _movieDAL = new MovieBUS();
-
         private List<Movie> showingMovies;
         private List<Movie> upcomingMovies;
 
@@ -44,9 +42,9 @@ namespace Cinema
         // Vùng chứa danh sách phim
         DoubleBufferedFlowPanel flowMovies = new DoubleBufferedFlowPanel
         {
-            Width = 1080,
             MinimumSize = new Size(1080, 0),
             MaximumSize = new Size(1080, 0),
+            Margin = Padding.Empty,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = true,
             BackColor = Color.FromArgb(44, 34, 85),
@@ -78,7 +76,9 @@ namespace Cinema
         MovieTabBar MovieTabBar_ = new MovieTabBar();
 
         // Khởi tạo trang chủ khách hàng
-        internal MainForm(CinemaSession session)
+        internal MainForm(CinemaSession session) : this(session, new MovieBUS().GetMovies) { }
+
+        private MainForm(CinemaSession session, Func<string, List<Movie>> getMovies)
         {
             _session = session;
 
@@ -102,13 +102,14 @@ namespace Cinema
             flowpage.Controls.Add(MovieTabBar_);
             flowpage.Controls.Add(flowMovies);
 
+            header.Margin = MovieTabBar_.Margin = Padding.Empty;
             Controls.Add(pnlScroll);
 
             this.ActiveControl = pnlScroll;
 
             // Lấy danh sách phim từ CinemaDB
-            showingMovies = _movieDAL.GetMovies("Đang chiếu");
-            upcomingMovies = _movieDAL.GetMovies("Sắp chiếu");
+            showingMovies = getMovies("Đang chiếu");
+            upcomingMovies = getMovies("Sắp chiếu");
 
             // Mặc định hiển thị phim đang chiếu
             LoadMovie(showingMovies, false);
@@ -141,15 +142,7 @@ namespace Cinema
             header.HistoryClicked += async (_, _) => await MoLichSuVe();
 
             // Nút thông tin cá nhân
-            header.ProfileClicked += (s, e) =>
-            {
-                using var frm = new frmLichSuVe();
-
-                if (frm.ShowDialog(this) == DialogResult.Retry)
-                {
-                    DangXuat();
-                }
-            };
+            header.ProfileClicked += async (_, _) => await frmLichSuVe.ShowProfileAsync(this);
 
             // Nút đăng xuất
             header.LogoutClicked += (s, e) =>
@@ -157,6 +150,7 @@ namespace Cinema
                 DangXuat();
             };
         }
+
         private async Task MoLichSuVe()
         {
             using var history = new frmVeCuaToi(_session.Booking);
@@ -187,16 +181,7 @@ namespace Cinema
             };
 
             // Thông tin cá nhân
-            detailHeader.ProfileClicked += (s, e) =>
-            {
-                using var frm = new frmLichSuVe();
-
-                if (frm.ShowDialog(detail) == DialogResult.Retry)
-                {
-                    detail.DialogResult = DialogResult.Retry;
-                    detail.Close();
-                }
-            };
+            detailHeader.ProfileClicked += async (_, _) => await frmLichSuVe.ShowProfileAsync(detail);
 
             // Đăng xuất
             detailHeader.LogoutClicked += (s, e) =>
@@ -350,11 +335,7 @@ namespace Cinema
                         card.LoadSchedules();
                     };
 
-                    int rightMargin =
-                        (i % 2 == 1) ? 0 : 24;
-
-                    card.Margin = new Padding(
-                        0, 0, rightMargin, 28);
+                    card.Margin = new Padding(0, 0, i % 2 == 0 ? 24 : 0, 28);
 
                     flowMovies.Controls.Add(card);
                 }

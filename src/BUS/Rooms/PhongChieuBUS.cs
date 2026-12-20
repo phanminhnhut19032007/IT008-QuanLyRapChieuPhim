@@ -53,7 +53,7 @@ public sealed class PhongChieuBUS
 
     internal static List<CinemaSeatDTO> PrepareLayout(IReadOnlyList<CinemaSeatDTO> current, IReadOnlyList<CinemaSeatDTO> draft)
     {
-        if (draft.Count == 0)
+        if (!draft.Any(s => !s.IsGap))
             throw new ArgumentException("Sơ đồ phải có ít nhất một ghế.");
         var byPosition = new Dictionary<(int Row, int Column), CinemaSeatDTO>();
         foreach (var seat in current)
@@ -71,12 +71,15 @@ public sealed class PhongChieuBUS
             if (!CinemaSeatCode.TryGetPosition(item.Name, out int row, out int column)
                 || !positions.Add((row, column)))
                 throw new ArgumentException($"Vị trí ghế không hợp lệ hoặc bị trùng: {item.Name}.");
-            if (item.Type is not ("Thường" or "VIP") || (item.Type == "Thường" && item.Surcharge != 0))
+            if (item.Type is not ("Thường" or "VIP" or "Đôi") || (item.Type == "Thường" && item.Surcharge != 0)
+                || !Enum.IsDefined(item.Side) || (item.Type == "Đôi") != (item.Side != PairSide.None)
+                || (item.IsGap && (item.Blocked || item.Type != "Thường")))
                 throw new ArgumentException("Loại ghế hoặc phụ thu không hợp lệ.");
             CinemaValidation.CheckMoney(item.Surcharge, 0, "Phụ thu");
             var seat = new CinemaSeatDTO
             {
-                Name = CinemaSeatCode.Format(row, column), Type = item.Type, Surcharge = item.Surcharge
+                Name = CinemaSeatCode.Format(row, column), Type = item.Type, Surcharge = item.Surcharge,
+                Side = item.Side, IsGap = item.IsGap, Blocked = item.Blocked, AisleAfter = item.AisleAfter
             };
             if (byPosition.TryGetValue((row, column), out var existing))
             {
@@ -84,6 +87,19 @@ public sealed class PhongChieuBUS
                 seat.Name = existing.Name;
             }
             seats.Add(seat);
+        }
+        int columns = positions.Max(position => position.Item2);
+        int? after = seats[0].AisleAfter;
+        if (after < 0 || after >= columns || seats.Any(s => s.AisleAfter != after))
+            throw new ArgumentException("Lối đi phải nằm giữa hai cột ghế.");
+        int aisle = CinemaSeatDTO.AisleColumn(after, columns);
+        foreach (var seat in seats.Where(s => s.Side != PairSide.None))
+        {
+            var partner = seats.FirstOrDefault(seat.IsPartnerOf);
+            CinemaSeatCode.TryGetPosition(seat.Name, out _, out int column);
+            if (partner is null || partner.Blocked != seat.Blocked || partner.Surcharge != seat.Surcharge
+                || (seat.Side == PairSide.Left && column == aisle))
+                throw new ArgumentException($"Cặp ghế tại {seat.Code} phải liền nhau, cùng giá và cùng trạng thái.");
         }
         return seats;
     }

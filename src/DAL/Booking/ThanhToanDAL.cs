@@ -38,18 +38,20 @@ public sealed class ThanhToanDAL(SqlCinemaDatabase database)
         }
 
         using var seatPrices = Command(connection, """
-            SELECT g.MaGhe, g.PhuThu
+            SELECT g.MaGhe, g.PhuThu, g.ViTriDoi, g.TenGhe, g.LoaiGhe
             FROM dbo.Ghe AS g WITH (HOLDLOCK)
             JOIN @DanhSachGhe AS s ON s.MaGhe = g.MaGhe
-            WHERE g.MaPhong = @MaPhong;
+            WHERE g.MaPhong = @MaPhong AND g.BiKhoa = 0 AND g.BoTrong = 0;
             """, Int("@MaPhong", order.Showtime.RoomId), SeatParameter(seats));
         seatPrices.Transaction = transaction;
-        var expectedSeats = order.Seats.ToDictionary(s => s.Id, s => s.Price);
+        var expectedSeats = order.Seats.ToDictionary(s => s.Id);
         using (var reader = seatPrices.ExecuteReader())
         {
             while (reader.Read())
-                if (!expectedSeats.Remove(reader.GetInt32(0), out decimal price)
-                    || price != order.Showtime.BasePrice + reader.GetDecimal(1))
+                if (!expectedSeats.Remove(reader.GetInt32(0), out var seat)
+                    || seat.Side != (PairSide)reader.GetByte(2) || seat.Name != reader.GetString(3)
+                    || (seat.Side == PairSide.None && seat.Type != reader.GetString(4))
+                    || seat.Price != order.Showtime.BasePrice + reader.GetDecimal(1))
                     return null;
         }
         if (expectedSeats.Count != 0)

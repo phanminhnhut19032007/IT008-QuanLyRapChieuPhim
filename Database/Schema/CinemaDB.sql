@@ -55,6 +55,7 @@ CREATE TABLE Phim_TheLoai (
 CREATE TABLE PhongChieu (
     MaPhong INT IDENTITY(1,1) PRIMARY KEY,
     TenPhong NVARCHAR(50) NOT NULL UNIQUE,
+    LoiDiSauCot INT NULL CHECK (LoiDiSauCot BETWEEN 0 AND 19),
     TrangThai NVARCHAR(50) NOT NULL DEFAULT N'Hoạt động' -- Hoạt động / Bảo trì
 );
 
@@ -65,6 +66,9 @@ CREATE TABLE Ghe (
     TenGhe VARCHAR(10) NOT NULL,
     LoaiGhe NVARCHAR(20) NOT NULL DEFAULT N'Thường' CHECK (LoaiGhe IN (N'Thường', N'VIP')),
     PhuThu DECIMAL(18,2) NOT NULL DEFAULT 0 CHECK (PhuThu >= 0),
+    ViTriDoi TINYINT NOT NULL DEFAULT 0 CHECK (ViTriDoi BETWEEN 0 AND 2),
+    BiKhoa BIT NOT NULL DEFAULT 0,
+    BoTrong BIT NOT NULL DEFAULT 0,
     CONSTRAINT UQ_Phong_TenGhe UNIQUE (MaPhong, TenGhe)
 );
 
@@ -111,6 +115,7 @@ CREATE TABLE Ve (
     MaGhe INT NOT NULL FOREIGN KEY REFERENCES Ghe(MaGhe),
     MaHoaDon INT NOT NULL FOREIGN KEY REFERENCES HoaDon(MaHoaDon) ON DELETE CASCADE,
     GiaVe DECIMAL(18,2) NOT NULL CHECK (GiaVe >= 0),
+    LoaiGheLucDat NVARCHAR(20) NULL,
     CONSTRAINT UQ_SuatChieu_Ghe UNIQUE (MaLichChieu, MaGhe) -- Chống đặt trùng ghế trong 1 suất
 );
 
@@ -667,6 +672,37 @@ IF COL_LENGTH('dbo.Phim', 'MoTa') IS NULL
 BEGIN
     ALTER TABLE dbo.Phim
     ADD MoTa NVARCHAR(MAX) NULL;
+END;
+GO
+
+CREATE OR ALTER VIEW dbo.vw_SoDoGhe
+AS
+    SELECT g.MaGhe, g.MaPhong, g.TenGhe, g.PhuThu, g.ViTriDoi, g.BiKhoa, g.BoTrong, p.LoiDiSauCot,
+           CASE WHEN g.ViTriDoi <> 0 THEN N'Đôi' ELSE g.LoaiGhe END AS LoaiGhe
+    FROM dbo.Ghe g JOIN dbo.PhongChieu p ON p.MaPhong = g.MaPhong;
+GO
+
+CREATE OR ALTER TRIGGER dbo.trg_KiemTraViTriGhe
+ON dbo.Ve AFTER INSERT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted i JOIN dbo.vw_SoDoGhe g ON g.MaGhe = i.MaGhe
+        WHERE g.BiKhoa = 1 OR g.BoTrong = 1 OR (g.ViTriDoi <> 0 AND NOT EXISTS (
+            SELECT 1 FROM inserted j JOIN dbo.vw_SoDoGhe h ON h.MaGhe = j.MaGhe
+            WHERE j.MaLichChieu = i.MaLichChieu AND j.MaHoaDon = i.MaHoaDon
+              AND h.MaPhong = g.MaPhong AND h.ViTriDoi = 3 - g.ViTriDoi
+              AND LEFT(h.TenGhe, 1) = LEFT(g.TenGhe, 1)
+              AND TRY_CONVERT(int, SUBSTRING(h.TenGhe, 2, 9)) =
+                  TRY_CONVERT(int, SUBSTRING(g.TenGhe, 2, 9)) + CASE g.ViTriDoi WHEN 1 THEN 1 ELSE -1 END
+        ))
+    )
+        THROW 50013, N'Ghế không khả dụng hoặc chưa chọn đủ cặp ghế đôi.', 1;
+
+    UPDATE v SET LoaiGheLucDat = g.LoaiGhe
+    FROM dbo.Ve v JOIN inserted i ON v.MaVe = i.MaVe
+    JOIN dbo.vw_SoDoGhe g ON g.MaGhe = v.MaGhe;
 END;
 GO
 

@@ -24,6 +24,120 @@ namespace QuanLyRapChieuPhim.GUI
             BatDoubleBuffer(pnlTop);
             BatDoubleBuffer(pnlDanhSach);
             BatDoubleBuffer(pnlChiTiet);
+            foreach (var card in new[] { pnlTop, pnlDanhSach, pnlChiTiet })
+            {
+                card.SizeChanged += UpdateCardRegion;
+                UpdateCardRegion(card, EventArgs.Empty);
+            }
+            dgvKhachHang.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            int[] widths = { 58, 110, 98, 125, 78, 84 };
+            for (int i = 0; i < widths.Length; i++)
+                dgvKhachHang.Columns[i].MinimumWidth = LogicalToDeviceUnits(widths[i]);
+            ClientSizeChanged += ResizeCustomers;
+            DpiChangedAfterParent += ResizeCustomers;
+            ResizeCustomers(this, EventArgs.Empty);
+        }
+
+        private bool arranging;
+
+        private void ResizeCustomers(object sender, EventArgs e)
+        {
+            if (arranging || ClientSize.Width < 1 || ClientSize.Height < 1) return;
+            arranging = true;
+            SuspendLayout();
+            try
+            {
+                int Px(int value) => LogicalToDeviceUnits(value);
+                int gap = Px(14);
+                int margin = Px(18);
+                int header = Math.Max(Px(56), lblTieuDe.PreferredHeight + Px(12));
+                int line = Math.Max(Px(36), Math.Max(txtTimKiemSDT.Height, cboTrangThai.Height) + Px(6));
+                int field = lblMaKH.PreferredHeight + txtMaKH.Height + Px(3);
+                int leftLabel = lblTimKiem.PreferredWidth + Px(8);
+                int rightLabel = lblLocTrangThai.PreferredWidth + Px(8);
+                int refreshWidth = Px(116);
+                // Measure the viewport before scrollbars. Old scrollbars must not force
+                // the narrow layout to persist after the admin window grows again.
+                int viewportWidth = ClientSize.Width + (VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0);
+                int viewportHeight = ClientSize.Height + (HorizontalScroll.Visible ? SystemInformation.HorizontalScrollBarHeight : 0);
+                int available = viewportWidth - 2 * margin;
+                bool stacked = available < Px(845);
+                bool wrap = available < leftLabel + rightLabel + refreshWidth + Px(360);
+                int filterHeight = (wrap ? 2 : 1) * line + (wrap ? Px(26) : Px(20));
+                int bodyTop = header + filterHeight + gap;
+                int detailsMin = lblTieuDeChiTiet.PreferredHeight + (stacked ? 3 : 5) * (field + Px(6))
+                    + Px(105);
+                int minimumHeight = bodyTop + detailsMin + margin + (stacked ? Px(195) + gap : 0);
+                int minimumWidth = Px(500);
+                bool scroll = viewportWidth < minimumWidth || viewportHeight < minimumHeight;
+                if (!scroll && AutoScroll) AutoScrollPosition = Point.Empty;
+                AutoScrollMinSize = scroll ? new Size(minimumWidth, minimumHeight) : Size.Empty;
+                AutoScroll = scroll;
+                if (viewportHeight < minimumHeight) viewportWidth -= SystemInformation.VerticalScrollBarWidth;
+                if (viewportWidth < minimumWidth) viewportHeight -= SystemInformation.HorizontalScrollBarHeight;
+                int width = Math.Max(minimumWidth, viewportWidth) - 2 * margin;
+                int height = Math.Max(minimumHeight, viewportHeight) - bodyTop - margin;
+                int x = AutoScrollPosition.X + margin, y = AutoScrollPosition.Y;
+
+                pictureBox1.SetBounds(x, y + Px(6), Px(58), header - Px(12));
+                lblTieuDe.Location = new Point(pictureBox1.Right + Px(8), y + (header - lblTieuDe.Height) / 2);
+                pnlTop.SetBounds(x, y + header, width, filterHeight);
+                int last = width - gap;
+                int filterY = filterHeight - Px(10) - line;
+                int statusWidth = Math.Clamp(width / 5, Px(135), Px(235));
+                btnLamMoi.SetBounds(last - refreshWidth, filterY, refreshWidth, line);
+                int statusLeft = wrap ? gap : btnLamMoi.Left - gap - statusWidth - rightLabel;
+                lblLocTrangThai.Location = new Point(statusLeft, filterY + (line - lblLocTrangThai.Height) / 2);
+                cboTrangThai.SetBounds(statusLeft + rightLabel, filterY + (line - cboTrangThai.Height) / 2,
+                    btnLamMoi.Left - gap - statusLeft - rightLabel, cboTrangThai.Height);
+                lblTimKiem.Location = new Point(gap, Px(10) + (line - lblTimKiem.Height) / 2);
+                txtTimKiemSDT.SetBounds(gap + leftLabel, Px(10) + (line - txtTimKiemSDT.Height) / 2,
+                    (wrap ? last : statusLeft - gap) - gap - leftLabel, txtTimKiemSDT.Height);
+
+                int detailWidth = stacked ? width : Math.Clamp(width * 28 / 100, Px(265), Px(390));
+                int listHeight = stacked ? height - detailsMin - gap : height;
+                pnlDanhSach.SetBounds(x, y + bodyTop, stacked ? width : width - detailWidth - gap, listHeight);
+                pnlChiTiet.SetBounds(stacked ? x : pnlDanhSach.Right + gap,
+                    stacked ? pnlDanhSach.Bottom + gap : y + bodyTop, detailWidth, stacked ? detailsMin : height);
+                LayoutCustomerDetails(stacked, field, gap);
+            }
+            finally
+            {
+                ResumeLayout(true);
+                arranging = false;
+            }
+        }
+
+        private void LayoutCustomerDetails(bool stacked, int field, int gap)
+        {
+            int inner = pnlChiTiet.ClientSize.Width - gap * 2;
+            int fieldWidth = stacked ? (inner - gap) / 2 : inner;
+            lblTieuDeChiTiet.Location = new Point(gap, gap);
+            int top = lblTieuDeChiTiet.Bottom + LogicalToDeviceUnits(10);
+            var labels = new[] { lblMaKH, lblHoTen, lblSDT, lblEmail, lblDiemTichLuy };
+            var inputs = new[] { txtMaKH, txtHoTen, txtSDT, txtEmail, txtDiemTichLuy };
+            int step = field + LogicalToDeviceUnits(6);
+            if (!stacked)
+                step = Math.Clamp((pnlChiTiet.Height - top - LogicalToDeviceUnits(90)) / 5,
+                    field + LogicalToDeviceUnits(4), field + LogicalToDeviceUnits(18));
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int x = gap + (stacked ? i % 2 * (fieldWidth + gap) : 0);
+                int y = top + (stacked ? i / 2 : i) * step;
+                labels[i].Location = new Point(x, y);
+                inputs[i].SetBounds(x, labels[i].Bottom + LogicalToDeviceUnits(2), fieldWidth, inputs[i].Height);
+            }
+            pnlPhanCach.SetBounds(gap, txtDiemTichLuy.Bottom + LogicalToDeviceUnits(7), inner, 1);
+            lblTrangThaiTK.Location = new Point(gap, pnlPhanCach.Bottom + LogicalToDeviceUnits(6));
+            button1.SetBounds(gap, lblTrangThaiTK.Bottom + LogicalToDeviceUnits(6), inner, LogicalToDeviceUnits(36));
+        }
+
+        private void UpdateCardRegion(object sender, EventArgs e)
+        {
+            if (sender is not Panel panel || panel.Width < 1 || panel.Height < 1) return;
+            using var path = TaoDuongBoGoc(panel.ClientRectangle, panel == pnlTop ? 12 : 14);
+            panel.Region = new Region(path);
+            panel.Invalidate();
         }
 
         private void BatDoubleBuffer(Control control)
@@ -64,7 +178,6 @@ namespace QuanLyRapChieuPhim.GUI
                 Color.FromArgb(52, 86, 175),
                 45F))
             {
-                CapNhatVungBoGoc(panel, path);
                 e.Graphics.FillPath(brush, path);
             }
         }
@@ -80,7 +193,6 @@ namespace QuanLyRapChieuPhim.GUI
             using (GraphicsPath path = TaoDuongBoGoc(rect, 14))
             using (SolidBrush brush = new SolidBrush(Color.White))
             {
-                CapNhatVungBoGoc(panel, path);
                 e.Graphics.FillPath(brush, path);
             }
         }
@@ -97,15 +209,9 @@ namespace QuanLyRapChieuPhim.GUI
             return path;
         }
 
-        private void CapNhatVungBoGoc(Panel panel, GraphicsPath path)
-        {
-            Region oldRegion = panel.Region;
-            panel.Region = new Region(path);
-            oldRegion?.Dispose();
-        }
-
         private void frmKhachHang_Load(object sender, EventArgs e)
         {
+            ResizeCustomers(sender, e);
             HienThiDanhSachKhachHang();
         }
 

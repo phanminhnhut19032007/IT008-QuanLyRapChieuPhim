@@ -50,7 +50,7 @@ namespace Cinema.Controls
 
             var pnlTop = new Panel
             {
-                Bounds = new Rectangle(0, 0, 1080, 99)
+                Dock = DockStyle.Fill
             };
 
             Control logo;
@@ -176,10 +176,28 @@ namespace Cinema.Controls
 
             this.Controls.Add(pnlTop);
             this.Controls.Add(line);
+            SizeChanged += ResizeHeader;
+            ResizeHeader(this, EventArgs.Empty);
 
             // Tạo menu tài khoản
             BuildUserDropdownMenu();
             SetupUserButtonEvents();
+        }
+
+        private void ResizeHeader(object sender, EventArgs e)
+        {
+            int width = Math.Max(810, ClientSize.Width);
+            btnUser.Width = width < 990 ? 144 : 185;
+            btnUser.Left = width - btnUser.Width - 5;
+            logoDangNhap.Left = btnUser.Left - 40;
+            int end = logoDangNhap.Left - 10;
+            int actionsWidth = Math.Min(end - 250, Math.Max(330, btnBook.PreferredSize.Width + btnLichSuVe.PreferredSize.Width + 26));
+            btnBook.Left = Math.Clamp((width - actionsWidth) / 2 - 175, 120, 200);
+            btnBook.Width = (actionsWidth - 10) * 47 / 100;
+            btnLichSuVe.Left = btnBook.Right + 10;
+            btnLichSuVe.Width = actionsWidth - 10 - btnBook.Width;
+            int searchWidth = Math.Clamp(end - btnLichSuVe.Right - 10, 100, 340);
+            txtSearch.SetBounds(end - searchWidth, txtSearch.Top, searchWidth, txtSearch.Height);
         }
 
         // Menu thông tin cá nhân và đăng xuất

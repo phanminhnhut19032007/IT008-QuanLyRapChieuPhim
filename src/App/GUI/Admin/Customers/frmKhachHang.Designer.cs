@@ -451,7 +451,7 @@
             Controls.Add(lblTieuDe);
             Font = new Font("Segoe UI", 9F);
             Margin = new Padding(3, 4, 3, 4);
-            MaximizeBox = false;
+            AutoScroll = true;
             Name = "frmKhachHang";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Quản lý khách hàng";

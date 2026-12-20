@@ -12,18 +12,6 @@ public sealed partial class frmMenuSqlServer : CinemaForm
     {
         InitializeComponent();
     }
-    private void MoHoSoCaNhan()
-    {
-        using (var frm = new frmLichSuVe())
-        {
-            if (frm.ShowDialog(this) == DialogResult.Retry)
-            {
-                this.DialogResult = DialogResult.Retry;
-                this.Close();
-            }
-        }
-    }
-
     internal frmMenuSqlServer(CinemaSession session) : this()
     {
         _session = session;
@@ -64,7 +52,7 @@ public sealed partial class frmMenuSqlServer : CinemaForm
               () => ShowPage(new Cinema.MovieManagerForm(_session)));
 
             ThemNutMenu(flpKhachHang, "Hồ sơ cá nhân",
-                MoHoSoCaNhan);
+                async () => await frmLichSuVe.ShowProfileAsync(this));
         }
     }
     private void MoDanhSachPhim()

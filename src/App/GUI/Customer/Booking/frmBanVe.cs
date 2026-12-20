@@ -34,6 +34,7 @@ public sealed partial class frmBanVe : CinemaForm
         ButtonIcons.Attach(btnNext, ButtonIcons.Next);
         ButtonIcons.Attach(btnPrevious, ButtonIcons.Back);
         ButtonIcons.Attach(btnClear, ButtonIcons.Clear);
+        SeatView.FitLegend(tlpChonGhe, legend, 48);
         _seats = new SeatView();
         _seats.SelectionChanged += () =>
         {
@@ -83,7 +84,7 @@ public sealed partial class frmBanVe : CinemaForm
         btnClear.Visible = !payment;
         btnNext.Text = payment ? "Xem lại đơn hàng" : "Tiếp tục đến bắp nước";
         btnPrevious.Text = payment ? "Quay lại chọn ghế" : "Quay lại";
-        lblPhuongThuc.Text = payment ? "Phương thức thanh toán: Tiền mặt" : "Bấm lại một ghế để bỏ chọn.";
+        lblPhuongThuc.Text = payment ? "Phương thức thanh toán: Tiền mặt" : "Ghế đôi được chọn và tính tiền theo cặp. Bấm lại để bỏ chọn.";
     }
 
     private async Task Reload()
@@ -91,6 +92,9 @@ public sealed partial class frmBanVe : CinemaForm
         _showtime = null;
         lblTenPhim.Text = "Đang tải suất chiếu…";
         lblChonGhe.Text = "01    CHỌN GHẾ";
+        key0.Text = "■ Thường";
+        key1.Text = "■ VIP";
+        keyPair.Text = "■ Đôi / cặp";
         lblThongTinSuat.Text = "";
         lstVeDangChon.Items.Clear();
         lblTamTinh.Text = lblTongTien.Text = lblTomTatBapNuoc.Text = "";
@@ -119,9 +123,20 @@ public sealed partial class frmBanVe : CinemaForm
         lblThongTinSuat.Text = $"{showtime.Start:dd/MM/yyyy}   ·   {showtime.Start:HH:mm} – {showtime.End:HH:mm}   ·   {showtime.Room}";
         BuildShowtimeButtons();
         _seats.Render(seats);
-        int free = seats.Count(s => !s.Sold);
-        lblChonGhe.Text = free == 0 ? "Suất này không còn ghế trống" :
-            $"01    CHỌN GHẾ    ·    {free} ghế trống    ·    Từ {CinemaTheme.Amount(seats.Where(s => !s.Sold).Min(s => s.Price))}";
+        var free = _seats.AvailableSeats.ToList();
+        lblChonGhe.Text = free.Count == 0 ? "Suất này không còn ghế trống" :
+            $"01    CHỌN GHẾ    ·    {free.Count} chỗ trống";
+        string PriceKey(string type)
+        {
+            var prices = seats.Where(s => !s.IsGap && !s.Blocked && s.Type == type)
+                .Select(s => s.Price * (s.Side == PairSide.None ? 1 : 2)).Distinct().Order().ToList();
+            string name = type == "Đôi" ? "Đôi / cặp" : type;
+            return $"■ {name}" + (prices.Count == 0 ? "" : "\n" +
+                (prices.Count > 1 ? "Từ " : "") + CinemaTheme.Amount(prices[0]));
+        }
+        key0.Text = PriceKey("Thường");
+        key1.Text = PriceKey("VIP");
+        keyPair.Text = PriceKey("Đôi");
 
         foreach (var item in services)
         {
@@ -149,6 +164,9 @@ public sealed partial class frmBanVe : CinemaForm
             if (slots.Count(other => other.Start == slot.Start) > 1)
                 caption += $" · {slot.Room}";
             var button = BookingStyle.Action(caption, active);
+            button.BackColor = active ? Color.FromArgb(255, 189, 53) : Color.FromArgb(45, 62, 86);
+            button.ForeColor = active ? CinemaTheme.AccentInk : CinemaTheme.Text;
+            button.FlatAppearance.BorderColor = active ? button.BackColor : CinemaTheme.Border;
             button.AccessibleName = $"{(active ? "Suất đã chọn, " : "")}{slot.Start:HH:mm}, {slot.Room}";
             button.Click += async (_, _) =>
             {
@@ -177,7 +195,12 @@ public sealed partial class frmBanVe : CinemaForm
             lstVeDangChon.BeginUpdate();
             lstVeDangChon.Items.Clear();
             foreach (var seat in quote.Seats)
-                lstVeDangChon.Items.Add(new OrderLine($"{CinemaSeatCode.Display(seat.Name)}   ·   {seat.Type}", seat.Price));
+            {
+                if (seat.Side == PairSide.Right) continue;
+                var partner = seat.Side == PairSide.Left ? quote.Seats.First(seat.IsPartnerOf) : null;
+                string code = partner is null ? seat.Code : $"{seat.Code} + {partner.Code}";
+                lstVeDangChon.Items.Add(new OrderLine($"{code}   ·   {seat.Type}", seat.Price + (partner?.Price ?? 0)));
+            }
             foreach (var line in quote.Services)
                 lstVeDangChon.Items.Add(new OrderLine($"{line.Quantity} × {line.Name}", line.LineTotal));
             lstVeDangChon.EndUpdate();
