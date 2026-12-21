@@ -1,4 +1,14 @@
 <Solution>
+  <Folder Name="/Database/">
+    <File Path="Database/Schema/CinemaDB.sql" />
+  </Folder>
+  <Folder Name="/Database/Migrations/">
+    <File Path="Database/Migrations/CinemaDB_DichVu.sql" />
+  </Folder>
+  <Folder Name="/Database/Seeds/">
+    <File Path="Database/Seeds/CinemaDB_DemoData.sql" />
+    <File Path="Database/Seeds/CinemaDB_DemoPosters.sql" />
+  </Folder>
   <Project Path="src/App/QuanLyRapChieuPhim.GUI.csproj" />
   <Project Path="src/BUS/QuanLyRapChieuPhim.BUS.csproj" />
   <Project Path="src/DAL/QuanLyRapChieuPhim.DAL.csproj" />

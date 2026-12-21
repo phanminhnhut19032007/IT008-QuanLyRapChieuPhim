@@ -1,0 +1,157 @@
+#nullable disable
+namespace Cinema.GUI.Forms.SqlServer;
+
+partial class frmVeCuaToi
+{
+    private TableLayoutPanel tlpChinh;
+    private TableLayoutPanel cards;
+    private Panel viewport;
+    private TextBox search;
+    private ComboBox sort;
+    private ComboBox range;
+    private ComboBox payment;
+    private Label title;
+    private TableLayoutPanel filters;
+    private TableLayoutPanel heading;
+    private Label summary;
+    private Label empty;
+    private Button refresh;
+    private Button back;
+
+    private void InitializeComponent()
+    {
+        tlpChinh = new TableLayoutPanel();
+        title = new Label();
+        filters = new TableLayoutPanel();
+        range = new ComboBox();
+        payment = new ComboBox();
+        heading = new TableLayoutPanel();
+        viewport = new Panel();
+        cards = new TableLayoutPanel();
+        search = new TextBox();
+        sort = new ComboBox();
+        summary = new Label();
+        empty = new Label();
+        refresh = new Button();
+        back = new Button();
+        SuspendLayout();
+        tlpChinh.SuspendLayout();
+        filters.SuspendLayout();
+        heading.SuspendLayout();
+        viewport.SuspendLayout();
+
+        tlpChinh.Name = "tlpChinh";
+        tlpChinh.Dock = DockStyle.Fill;
+        tlpChinh.Padding = new Padding(20, 8, 20, 10);
+        tlpChinh.ColumnCount = 2;
+        tlpChinh.RowCount = 3;
+        tlpChinh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        tlpChinh.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 128));
+        tlpChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+        tlpChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
+        tlpChinh.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        heading.Dock = DockStyle.Fill;
+        heading.Margin = Padding.Empty;
+        heading.ColumnCount = 2;
+        heading.RowCount = 1;
+        heading.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        heading.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        title.AutoSize = true;
+        title.Text = "Lịch sử đặt vé";
+        title.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
+        title.TextAlign = ContentAlignment.MiddleLeft;
+        title.Dock = DockStyle.Fill;
+        summary.Dock = DockStyle.Fill;
+        summary.AutoEllipsis = true;
+        summary.Margin = new Padding(10, 3, 0, 0);
+        summary.TextAlign = ContentAlignment.MiddleLeft;
+        summary.ForeColor = Color.FromArgb(210, 215, 230);
+        heading.Controls.Add(title, 0, 0);
+        heading.Controls.Add(summary, 1, 0);
+        back.Text = "Quay lại";
+        back.Dock = DockStyle.Fill;
+        back.Margin = new Padding(3, 10, 3, 10);
+        back.DialogResult = DialogResult.Cancel;
+        tlpChinh.Controls.Add(heading, 0, 0);
+        tlpChinh.Controls.Add(back, 1, 0);
+
+        filters.Dock = DockStyle.Fill;
+        filters.BackColor = Color.FromArgb(44, 34, 85);
+        filters.Padding = new Padding(10, 4, 10, 4);
+        filters.ColumnCount = 5;
+        filters.RowCount = 1;
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 158));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 142));
+        filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104));
+        filters.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        search.Name = "search";
+        search.PlaceholderText = "Tìm tên phim hoặc mã hóa đơn";
+        search.AccessibleName = "Tìm tên phim hoặc mã hóa đơn";
+        search.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        search.Margin = new Padding(3, 0, 12, 0);
+        sort.Name = "sort";
+        sort.AccessibleName = "Sắp xếp theo ngày đặt";
+        sort.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        sort.DropDownStyle = ComboBoxStyle.DropDownList;
+        sort.Items.AddRange(new object[] { "Đặt mới nhất", "Đặt cũ nhất" });
+        sort.Margin = new Padding(3, 0, 12, 0);
+        refresh.Text = "Tải lại";
+        refresh.Dock = DockStyle.Fill;
+        range.AccessibleName = "Khoảng ngày đặt";
+        range.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        range.DropDownStyle = ComboBoxStyle.DropDownList;
+        range.Items.AddRange(new object[] { "Tất cả ngày", "7 ngày qua", "30 ngày qua", "Năm nay" });
+        payment.AccessibleName = "Trạng thái thanh toán";
+        payment.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        payment.DropDownStyle = ComboBoxStyle.DropDownList;
+        payment.Items.AddRange(new object[] { "Mọi trạng thái", "Đã thanh toán", "Chưa thanh toán", "Đã hoàn tiền", "Đã hủy" });
+        filters.Controls.Add(search, 0, 0);
+        filters.Controls.Add(range, 1, 0);
+        filters.Controls.Add(payment, 2, 0);
+        filters.Controls.Add(sort, 3, 0);
+        filters.Controls.Add(refresh, 4, 0);
+        tlpChinh.Controls.Add(filters, 0, 1);
+        tlpChinh.SetColumnSpan(filters, 2);
+
+        viewport.Dock = DockStyle.Fill;
+        viewport.AutoScroll = true;
+        viewport.AccessibleName = "Danh sách đơn đặt vé";
+        viewport.Margin = new Padding(3, 10, 3, 0);
+        cards.Name = "cards";
+        cards.Dock = DockStyle.Top;
+        cards.AutoSize = true;
+        cards.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        cards.ColumnCount = 1;
+        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        empty.Dock = DockStyle.Fill;
+        empty.TextAlign = ContentAlignment.MiddleCenter;
+        empty.Text = "Đang tải lịch sử vé…";
+        empty.ForeColor = Color.FromArgb(210, 215, 230);
+        viewport.Controls.Add(cards);
+        viewport.Controls.Add(empty);
+        tlpChinh.Controls.Add(viewport, 0, 2);
+        tlpChinh.SetColumnSpan(viewport, 2);
+
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        BackColor = Color.FromArgb(26, 26, 78);
+        ForeColor = Color.White;
+        Font = new Font("Segoe UI", 10F);
+        ClientSize = new Size(980, 680);
+        MinimumSize = new Size(740, 460);
+        StartPosition = FormStartPosition.CenterParent;
+        Text = "Lịch sử đặt vé • Cinestar";
+        Name = "frmVeCuaToi";
+        CancelButton = back;
+        Controls.Add(tlpChinh);
+        viewport.ResumeLayout(true);
+        heading.ResumeLayout(true);
+        filters.ResumeLayout(true);
+        tlpChinh.ResumeLayout(true);
+        ResumeLayout(true);
+    }
+}

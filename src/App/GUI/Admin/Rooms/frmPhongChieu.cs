@@ -1,0 +1,465 @@
+#nullable enable
+using Cinema.GUI.Controls;
+using Cinema.BUS.SqlServer;
+using Cinema.DTO.SqlServer;
+
+namespace Cinema.GUI.Forms.SqlServer;
+
+public sealed partial class frmPhongChieu : CinemaForm
+{
+    private readonly PhongChieuBUS _rooms = null!;
+    private readonly AdminSeatView _map = new();
+    private IReadOnlyList<CinemaSeatDTO> _saved = [];
+    private List<CinemaSeatDTO> _working = [];
+    private bool _dirty;
+    private int _loadedIndex = -1;
+    private bool _bindingRooms;
+    private bool _layoutLoaded;
+    private bool _updatingAisle;
+    private (decimal Rows, decimal Columns, decimal VipRows) _renderedSize;
+    private (decimal Rows, decimal Columns, decimal VipRows) Dimensions =>
+        (nudSoHang.Value, nudGheMoiHang.Value, nudSoHangVip.Value);
+
+    public frmPhongChieu()
+    {
+        InitializeComponent();
+        ButtonIcons.Attach(btnDong, ButtonIcons.Back);
+        ButtonIcons.Attach(btnThemPhong, ButtonIcons.Add);
+        ButtonIcons.Attach(btnCapNhatPhong, ButtonIcons.Edit);
+        ButtonIcons.Attach(btnLamMoiPhong, ButtonIcons.Refresh);
+        ButtonIcons.Attach(btnXemTruoc, ButtonIcons.Grid);
+        ButtonIcons.Attach(btnTaiLaiSoDo, ButtonIcons.Undo);
+        ButtonIcons.Attach(btnChonHang, ButtonIcons.Row);
+        ButtonIcons.Attach(btnBoChon, ButtonIcons.Clear);
+        ButtonIcons.Attach(btnThuong, ButtonIcons.Seat);
+        ButtonIcons.Attach(btnVip, ButtonIcons.Star);
+        ButtonIcons.Attach(btnLuuSoDo, ButtonIcons.Save);
+        ButtonIcons.Attach(btnTatCa, ButtonIcons.Check);
+        ButtonIcons.Attach(btnGheDoi, "\uEB51");
+        ButtonIcons.Attach(btnKhoa, "\uE72E");
+        ButtonIcons.Attach(btnLoiDi, "\uE739");
+        ButtonIcons.Attach(btnXoaGhe, ButtonIcons.Delete);
+        btnTatCa.Click += (_, _) => _map.SelectAll();
+        btnGheDoi.Click += (_, _) => ChangeSeats("Đôi", nudPhuThuDoi.Value);
+        btnKhoa.Click += (_, _) => ToggleBlocked();
+        btnLoiDi.Click += (_, _) => ChangeSeats("Thường", 0, gap: true);
+        btnXoaGhe.Click += (_, _) => DeleteSeats();
+        cboLoiDi.SelectedIndexChanged += (_, _) => ChangeAisle();
+        cboTrangThaiPhong.SelectedIndex = 0;
+        SeatView.FitLegend(tlpSoDo, legend, 34);
+        pnlSoDoGhe.Controls.Add(_map);
+        _map.SelectionChanged += UpdateActions;
+        btnDong.Click += (_, _) => ReturnToMenu();
+        btnChonHang.Click += (_, _) => _map.SelectRows();
+        btnBoChon.Click += (_, _) => _map.ClearSelection();
+        chkChonNhieu.CheckedChanged += (_, _) => _map.MultiSelect = chkChonNhieu.Checked;
+        foreach (var button in new[] { btnChonHang, btnBoChon, btnThuong, btnVip, btnLuuSoDo,
+            btnCapNhatPhong, btnXemTruoc, btnTaiLaiSoDo, btnTatCa, btnGheDoi, btnKhoa, btnLoiDi, btnXoaGhe })
+        {
+            var color = button.BackColor;
+            button.EnabledChanged += (_, _) =>
+                button.BackColor = button.Enabled ? color : Color.FromArgb(141, 157, 178);
+        }
+        UpdateActions();
+    }
+
+    internal frmPhongChieu(CinemaSession session) : this()
+    {
+        _rooms = session.Rooms;
+        Shown += async (_, _) => await LoadRooms();
+    }
+
+    private void SettingsHost_Resize(object? sender, EventArgs e)
+    {
+        // Leave enough space for the actions without stretching a short room list to full height.
+        bool roomy = settingsHost.ClientSize.Height >= LogicalToDeviceUnits(745);
+        int minimum = LogicalToDeviceUnits(510);
+        settingsHost.AutoScroll = settingsHost.Height < minimum;
+        int height = Math.Clamp(settingsHost.Height, minimum, LogicalToDeviceUnits(840));
+        settings.SuspendLayout();
+        settings.Height = height;
+        bool compact = height < LogicalToDeviceUnits(605);
+        int[] heights = roomy
+            ? [44, 0, 38, 44, 16, 40, 36, 36, 36, 36, 45, 16, 40, 42, 36, 44, 44]
+            : compact ? [28, 0, 28, 32, 4, 28, 27, 27, 27, 27, 33, 4, 28, 33, 27, 33, 33]
+            : [34, 0, 32, 37, 8, 32, 31, 31, 31, 31, 38, 8, 32, 35, 31, 38, 38];
+        for (int i = 0; i < heights.Length; i++)
+            if (heights[i] > 0) settings.RowStyles[i].Height = LogicalToDeviceUnits(heights[i]);
+        lstPhongChieu.ItemHeight = LogicalToDeviceUnits(roomy ? 36 : compact ? 24 : 29);
+        settings.ResumeLayout(true);
+    }
+
+    private void DimensionsChanged(object? sender, EventArgs e)
+    {
+        if (!_layoutLoaded) return;
+        if (sender == nudGheMoiHang)
+            ConfigureAisle((int)nudGheMoiHang.Value, _working.FirstOrDefault()?.AisleAfter);
+        if (Dimensions == _renderedSize) ChangeAisle();
+        UpdateActions();
+    }
+
+    private CinemaRoomDTO? SelectedRoom => lstPhongChieu.SelectedItem as CinemaRoomDTO;
+
+    private async void BtnThemPhong_Click(object? sender, EventArgs e) => await SaveRoom(update: false);
+    private async void BtnLamMoiPhong_Click(object? sender, EventArgs e) { if (ConfirmDiscard()) await LoadRooms(SelectedRoom?.Id); }
+    private async void BtnCapNhatPhong_Click(object? sender, EventArgs e) => await SaveRoom(update: true);
+    private void BtnXemTruoc_Click(object? sender, EventArgs e) => Preview();
+    private async void BtnTaiLaiSoDo_Click(object? sender, EventArgs e) { if (ConfirmDiscard()) await LoadLayout(updateRoomFields: false); }
+    private async void BtnLuuSoDo_Click(object? sender, EventArgs e) => await SaveLayout();
+
+    private async void LstPhongChieu_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (_bindingRooms || _rooms is null) return;
+        if (!ConfirmDiscard())
+        {
+            _bindingRooms = true;
+            lstPhongChieu.SelectedIndex = _loadedIndex;
+            _bindingRooms = false;
+            return;
+        }
+        await LoadLayout(updateRoomFields: true);
+    }
+
+    private void DrawRoom(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || lstPhongChieu.Items[e.Index] is not CinemaRoomDTO room)
+            return;
+        bool selected = (e.State & DrawItemState.Selected) != 0;
+        var rowColor = e.Index % 2 == 0 ? Color.FromArgb(22, 29, 52) : Color.FromArgb(30, 38, 66);
+        using var background = new SolidBrush(selected ? Color.FromArgb(47, 66, 94) : rowColor);
+        var bounds = Rectangle.Inflate(e.Bounds, -2, -3);
+        e.Graphics.FillRectangle(background, bounds);
+
+        int countWidth = LogicalToDeviceUnits(59), statusWidth = LogicalToDeviceUnits(85);
+        const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+            TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
+        var name = new Rectangle(bounds.Left + 6, bounds.Top, bounds.Width - countWidth - statusWidth - 6, bounds.Height);
+        TextRenderer.DrawText(e.Graphics, room.Name, e.Font, name, selected ? Color.FromArgb(255, 191, 65) : Color.White, flags);
+        TextRenderer.DrawText(e.Graphics, $"{room.SeatCount} ghế", e.Font,
+            new Rectangle(name.Right, bounds.Top, countWidth, bounds.Height), selected ? Color.White : CinemaTheme.Muted, flags);
+        TextRenderer.DrawText(e.Graphics, room.Status, e.Font,
+            new Rectangle(bounds.Right - statusWidth, bounds.Top, statusWidth, bounds.Height),
+            room.Status == "Bảo trì" ? Color.FromArgb(243, 234, 40) : Color.LightGreen, flags);
+        if ((e.State & DrawItemState.Focus) != 0)
+            e.DrawFocusRectangle();
+    }
+
+    private async Task LoadRooms(int? roomId = null, string? chosenName = null)
+    {
+        bool loaded = await Work(_rooms.GetAll, rooms =>
+        {
+            _bindingRooms = true;
+            try
+            {
+                lstPhongChieu.DataSource = rooms;
+                int index = rooms.FindIndex(room => room.Id == roomId || room.Name == chosenName);
+                lstPhongChieu.SelectedIndex = index >= 0 ? index : rooms.Count > 0 ? 0 : -1;
+            }
+            finally
+            {
+                _bindingRooms = false;
+            }
+        });
+
+        if (loaded)
+            await LoadLayout(updateRoomFields: true);
+    }
+
+    private async Task SaveRoom(bool update)
+    {
+        if (!ConfirmDiscard()) return;
+        int id = update ? SelectedRoom?.Id ?? 0 : 0;
+        if (update && id == 0)
+            return;
+
+        string name = txtTenPhong.Text;
+        string status = cboTrangThaiPhong.Text;
+        if (await Work(() => _rooms.Save(id, name, status)))
+            await LoadRooms(update ? id : null, update ? null : name.Trim());
+    }
+
+    private async Task LoadLayout(bool updateRoomFields)
+    {
+        var room = SelectedRoom;
+        _loadedIndex = lstPhongChieu.SelectedIndex;
+        _dirty = false;
+        _working = [];
+        _saved = [];
+        _layoutLoaded = false;
+        _map.Render(_working);
+        UpdateActions();
+        if (updateRoomFields)
+        {
+            txtTenPhong.Text = room?.Name ?? "";
+            cboTrangThaiPhong.SelectedIndex = room?.Status == "Bảo trì" ? 1 : 0;
+        }
+
+        if (room is null)
+        {
+            _saved = [];
+            lblThongTinPhong.Text = "Chọn phòng chiếu";
+            lblTrangThaiSoDo.Text = "Thêm phòng để tạo sơ đồ.";
+            return;
+        }
+
+        lblThongTinPhong.Text = room.Name;
+        lblTrangThaiSoDo.Text = "Đang tải sơ đồ đã lưu…";
+        if (!await Work(() => _rooms.GetSeats(room.Id), DisplaySavedLayout))
+        {
+            lblTrangThaiSoDo.Text = "Không tải được sơ đồ. Bấm Tải lại để thử lại.";
+        }
+    }
+
+    private void DisplaySavedLayout(List<CinemaSeatDTO> seats)
+    {
+        _layoutLoaded = false;
+        _saved = seats;
+        _working = seats.Select(s => s.Copy()).ToList();
+        int rows = 0, columns = 0;
+        var regular = new HashSet<int>();
+        var positions = new HashSet<(int, int)>();
+        foreach (var seat in seats)
+        {
+            if (!CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int column)
+                || !positions.Add((row, column)))
+            {
+                lblTrangThaiSoDo.Text = $"Không thể sửa sơ đồ. Kiểm tra mã ghế {seat.Name}.";
+                return;
+            }
+            rows = Math.Max(rows, row);
+            columns = Math.Max(columns, column);
+            if (seat.Type != "VIP") regular.Add(row);
+        }
+        nudSoHang.Value = rows == 0 ? 8 : rows;
+        nudGheMoiHang.Value = columns == 0 ? 15 : columns;
+        nudSoHangVip.Value = rows - regular.DefaultIfEmpty(0).Max();
+        nudPhuThuVip.Value = seats.FirstOrDefault(s => s.Type == "VIP")?.Surcharge ?? 30000;
+        nudPhuThuDoi.Value = seats.FirstOrDefault(s => s.Type == "Đôi")?.Surcharge ?? 20000;
+        ConfigureAisle((int)nudGheMoiHang.Value, seats.FirstOrDefault()?.AisleAfter);
+        _renderedSize = Dimensions;
+        _layoutLoaded = true;
+        _dirty = false;
+        _map.Render(_working);
+    }
+
+    private void UpdateActions()
+    {
+        btnCapNhatPhong.Enabled = btnTaiLaiSoDo.Enabled = SelectedRoom is not null;
+        btnXemTruoc.Enabled = nudSoHang.Enabled = nudGheMoiHang.Enabled = cboLoiDi.Enabled =
+            nudSoHangVip.Enabled = nudPhuThuVip.Enabled = nudPhuThuDoi.Enabled = _layoutLoaded;
+        int count = _map.Selected.Count;
+        bool selected = _layoutLoaded && count > 0;
+        btnTatCa.Enabled = _layoutLoaded && _working.Count > 0;
+        btnChonHang.Enabled = btnBoChon.Enabled = btnThuong.Enabled = btnVip.Enabled =
+            btnLoiDi.Enabled = btnXoaGhe.Enabled = selected;
+        btnKhoa.Enabled = selected && _map.Selected.Any(s => !s.IsGap);
+        btnKhoa.Text = btnKhoa.Enabled && _map.Selected.All(s => s.IsGap || s.Blocked) ? "Mở khóa" : "Ghế hỏng";
+        btnGheDoi.Enabled = selected && _map.Selected.All(s => !s.Blocked);
+        bool needsPreview = _layoutLoaded && _renderedSize != Dimensions;
+        btnLuuSoDo.Enabled = _layoutLoaded && _dirty && !needsPreview;
+        int split = CinemaSeatDTO.AisleColumn(SelectedAisle, (int)nudGheMoiHang.Value);
+        lblLoiDi.Text = split == 0 ? "Lối đi giữa" : $"Lối đi   ·   {split} – {split + 1}";
+        lblCauHinh.Text = $"02    TẠO SƠ ĐỒ   ·   {nudSoHang.Value * nudGheMoiHang.Value:0} VỊ TRÍ";
+        lblQuick.Text = selected ? $"03    ĐANG CHỌN   ·   {count} VỊ TRÍ" : "03    CÔNG CỤ CHỈNH SỬA";
+        btnLuuSoDo.Text = "Lưu sơ đồ";
+        int gaps = _working.Count(s => s.IsGap);
+        int total = _working.Count - gaps;
+        int vip = _working.Count(s => s.Type == "VIP" && !s.Blocked);
+        int pairs = _working.Count(s => s.Type == "Đôi" && !s.Blocked);
+        int locked = _working.Count(s => s.Blocked);
+        lblGheThuong.Text = $"■ Thường ({total - vip - pairs - locked})";
+        lblGheVip.Text = $"■ VIP ({vip})";
+        lblDoi.Text = $"■ Đôi ({pairs})";
+        lblHong.Text = $"! Hỏng ({locked})";
+        lblTrong.Text = $"□ Trống ({gaps})";
+        lblChon.Text = $"■ Đang chọn ({count})";
+        if (!_layoutLoaded) return;
+        lblThongTinPhong.Text = $"{SelectedRoom?.Name}   ·   {total} ghế";
+        if (needsPreview)
+        {
+            lblTrangThaiSoDo.Text = "Thông số đã đổi. Bấm Tạo sơ đồ hoặc trả lại thông số cũ trước khi lưu.";
+            return;
+        }
+        lblTrangThaiSoDo.Text = _dirty ? "Có thay đổi chưa lưu" :
+            total == 0 ? "Đặt số hàng và ghế mỗi hàng, sau đó bấm Tạo sơ đồ." : "Sơ đồ đã lưu";
+        if (count == 1)
+        {
+            var seat = _map.Selected.First();
+            string state = seat.IsGap ? "Ô trống" : seat.Blocked ? "Ghế hỏng" :
+                $"{seat.Type}   ·   +{CinemaTheme.Amount(seat.Surcharge)}";
+            lblTrangThaiSoDo.Text += $"   ·   {seat.Code}   ·   {state}";
+        }
+        else if (count == 2 && _map.Selected.All(s => s.Type == "Đôi"))
+            lblTrangThaiSoDo.Text += $"   ·   Ghế đôi   ·   +{CinemaTheme.Amount(_map.Selected.Sum(s => s.Surcharge))} / cặp";
+    }
+
+    private void BtnThuong_Click(object? sender, EventArgs e) => SetType(false);
+    private void BtnVip_Click(object? sender, EventArgs e) => SetType(true);
+
+    private void SetType(bool vip) =>
+        ChangeSeats(vip ? "VIP" : "Thường", vip ? nudPhuThuVip.Value : 0);
+
+    private int LayoutColumns => _working.Select(s =>
+        CinemaSeatCode.TryGetPosition(s.Name, out _, out var col) ? col : 0).DefaultIfEmpty().Max();
+
+    private int? SelectedAisle => cboLoiDi.SelectedIndex <= 0 ? null : cboLoiDi.SelectedIndex - 1;
+
+    private void ConfigureAisle(int columns, int? after)
+    {
+        _updatingAisle = true;
+        try
+        {
+            cboLoiDi.Items.Clear();
+            cboLoiDi.Items.Add("Tự động");
+            cboLoiDi.Items.Add("Không chia");
+            for (int i = 1; i < columns; i++) cboLoiDi.Items.Add($"Sau cột {i}");
+            cboLoiDi.SelectedIndex = after is null ? 0 : after >= columns ? 1 : after.Value + 1;
+        }
+        finally { _updatingAisle = false; }
+    }
+
+    private void ChangeAisle()
+    {
+        if (_updatingAisle || !_layoutLoaded) return;
+        if (_working.Count == 0 || Dimensions != _renderedSize)
+        {
+            UpdateActions();
+            return;
+        }
+        int columns = LayoutColumns;
+        int? after = SelectedAisle;
+        if (after == _working[0].AisleAfter) return;
+        int aisle = CinemaSeatDTO.AisleColumn(after, columns);
+        if (after >= columns || _working.Any(s => s.Side == PairSide.Left
+            && CinemaSeatCode.TryGetPosition(s.Name, out _, out int c) && c == aisle))
+        {
+            ConfigureAisle(columns, _working[0].AisleAfter);
+            UpdateActions();
+            lblTrangThaiSoDo.Text = "Lối đi không thể cắt ngang ghế đôi. Hãy chọn cột khác.";
+            return;
+        }
+        foreach (var seat in _working) seat.AisleAfter = after;
+        _dirty = true;
+        _map.RefreshTypes();
+        UpdateActions();
+    }
+
+    private void ChangeSeats(string type, decimal price, bool gap = false)
+    {
+        var selected = _map.Selected.OrderBy(s => CinemaSeatCode.Display(s.Name), StringComparer.Ordinal).ToList();
+        if (selected.Count == 0) return;
+        if (gap && !_working.Except(selected).Any(s => !s.IsGap))
+        {
+            lblTrangThaiSoDo.Text = "Cần giữ ít nhất một ghế trong phòng.";
+            return;
+        }
+        if (type == "Đôi")
+        {
+            int aisle = CinemaSeatDTO.AisleColumn(_working[0].AisleAfter, LayoutColumns);
+            for (int i = 0; i < selected.Count; i += 2)
+            {
+                CinemaSeatCode.TryGetPosition(selected[i].Name, out int row, out int col);
+                if (i + 1 == selected.Count || col == aisle || !CinemaSeatCode.TryGetPosition(
+                    selected[i + 1].Name, out int r, out int c) || r != row || c != col + 1)
+                {
+                    lblTrangThaiSoDo.Text = "Giữ Ctrl chọn hai ghế cạnh nhau. Nếu lối đi cắt cặp, hãy đổi cột hoặc chọn Không chia.";
+                    return;
+                }
+            }
+        }
+        for (int i = 0; i < selected.Count; i++)
+        {
+            var seat = selected[i];
+            var side = type != "Đôi" ? PairSide.None : i % 2 == 0 ? PairSide.Left : PairSide.Right;
+            if (seat.Type == type && seat.Surcharge == price && seat.IsGap == gap && seat.Side == side) continue;
+            seat.Type = type;
+            seat.Side = side;
+            seat.IsGap = gap;
+            if (gap) seat.Blocked = false;
+            seat.Surcharge = price;
+            _dirty = true;
+        }
+        _map.RefreshTypes();
+        UpdateActions();
+    }
+
+    private void ToggleBlocked()
+    {
+        bool block = _map.Selected.Any(s => !s.IsGap && !s.Blocked);
+        foreach (var seat in _map.Selected.Where(s => !s.IsGap))
+            seat.Blocked = block;
+        _dirty = true;
+        _map.RefreshTypes();
+        UpdateActions();
+    }
+
+    private void DeleteSeats()
+    {
+        var selected = _map.Selected.ToHashSet();
+        if (!_working.Any(s => !selected.Contains(s) && !s.IsGap))
+        {
+            lblTrangThaiSoDo.Text = "Cần giữ ít nhất một ghế trong phòng.";
+            return;
+        }
+        int before = LayoutColumns;
+        int aisle = CinemaSeatDTO.AisleColumn(_working[0].AisleAfter, before);
+        _working.RemoveAll(selected.Contains);
+        int columns = LayoutColumns;
+        if (before != columns)
+        {
+            int after = aisle < columns ? aisle : 0;
+            foreach (var seat in _working) seat.AisleAfter = after;
+            ConfigureAisle(columns, after);
+        }
+        _dirty = true;
+        _map.Render(_working);
+    }
+
+    internal bool ConfirmDiscard() => !_dirty || MessageBox.Show(this,
+        "Bỏ các thay đổi chưa lưu trên sơ đồ ghế?", "Sơ đồ ghế", MessageBoxButtons.YesNo,
+        MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        if (!e.Cancel && e.CloseReason == CloseReason.UserClosing && !ConfirmDiscard()) e.Cancel = true;
+    }
+
+    private void Preview()
+    {
+        try
+        {
+            int vipRows = (int)nudSoHangVip.Value;
+            var seats = _rooms.PreviewLayout((int)nudSoHang.Value, (int)nudGheMoiHang.Value,
+                vipRows, vipRows == 0 ? 0 : nudPhuThuVip.Value);
+            if (_working.Count > 0 && MessageBox.Show(this,
+                "Tạo lại toàn bộ sơ đồ theo số hàng VIP cuối? Các chỉnh sửa riêng từng ghế sẽ được thay thế trong bản xem trước.",
+                "Tạo sơ đồ", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            foreach (var seat in seats) seat.AisleAfter = SelectedAisle;
+            _working = seats;
+            _renderedSize = Dimensions;
+            _dirty = true;
+            _map.Render(_working);
+        }
+        catch (ArgumentException error) { Notify(error); }
+    }
+
+    private async Task SaveLayout()
+    {
+        if (SelectedRoom is not { } room || !_layoutLoaded || !_dirty || Dimensions != _renderedSize) return;
+        var retained = _working.Select(s => CinemaSeatCode.Display(s.Name)).ToHashSet();
+        int removed = _saved.Count(s => !retained.Contains(CinemaSeatCode.Display(s.Name)));
+        if (removed > 0 && MessageBox.Show(this, $"Lưu sơ đồ sẽ xóa {removed} ghế khỏi {room.Name}. Tiếp tục?",
+            "Xác nhận lưu", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (await Work(() => _rooms.SaveLayout(room.Id, _saved, _working)))
+        {
+            _dirty = false;
+            _layoutLoaded = false;
+            UpdateActions();
+            lblTrangThaiSoDo.Text = "Đã lưu. Đang tải lại dữ liệu…";
+            await LoadRooms(room.Id);
+        }
+    }
+}
