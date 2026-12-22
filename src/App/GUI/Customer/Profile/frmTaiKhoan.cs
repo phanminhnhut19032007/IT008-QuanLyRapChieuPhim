@@ -201,9 +201,16 @@ public sealed partial class frmTaiKhoan : CinemaForm
     {
         if (customer == null || Session.MaKH != customer.MaKH) return;
         var input = password.Values;
-        if (await Work(() => TaiKhoanBUS.Instance.DoiMatKhau(customer.TenDangNhap,
-                input.Current, input.Next, input.Confirm)) && !IsDisposed)
-            password.ResetInputs(true);
+        string account = customer.TenDangNhap;
+        if (!await Work(() => TaiKhoanBUS.Instance.DoiMatKhau(account,
+                input.Current, input.Next, input.Confirm))) return;
+
+        bool cleared = GhiNhoDangNhap.ThuXoa(account);
+        if (IsDisposed) return;
+        password.ResetInputs(true);
+        if (!cleared)
+            MessageBox.Show(this, "Đã đổi mật khẩu nhưng không xóa được mật khẩu cũ đã lưu trên máy.",
+                "Cinema Star", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private void History_Click(object sender, EventArgs e)

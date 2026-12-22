@@ -35,6 +35,7 @@
             picGif = new PictureBox();
             llbQuenMatKhau = new LinkLabel();
             llbTaoTaiKhoan = new LinkLabel();
+            chkGhiNho = new CheckBox();
             tb2 = new TextBox();
             tb1 = new TextBox();
             lb2 = new Label();
@@ -51,6 +52,7 @@
             pblDangNhap.Controls.Add(picGif);
             pblDangNhap.Controls.Add(llbQuenMatKhau);
             pblDangNhap.Controls.Add(llbTaoTaiKhoan);
+            pblDangNhap.Controls.Add(chkGhiNho);
             pblDangNhap.Controls.Add(tb2);
             pblDangNhap.Controls.Add(tb1);
             pblDangNhap.Controls.Add(lb2);
@@ -69,10 +71,10 @@
             btnDangNhap.FlatStyle = FlatStyle.Flat;
             btnDangNhap.FlatAppearance.BorderSize = 0;
             btnDangNhap.ForeColor = Color.White;
-            btnDangNhap.Location = new Point(188, 420);
+            btnDangNhap.Location = new Point(188, 450);
             btnDangNhap.Name = "btnDangNhap";
             btnDangNhap.Size = new Size(258, 46);
-            btnDangNhap.TabIndex = 11;
+            btnDangNhap.TabIndex = 8;
             btnDangNhap.Text = "Đăng nhập";
             btnDangNhap.UseVisualStyleBackColor = false;
             btnDangNhap.Click += btnDangNhap_Click;
@@ -83,10 +85,10 @@
             btnHuy.FlatStyle = FlatStyle.Flat;
             btnHuy.FlatAppearance.BorderSize = 0;
             btnHuy.ForeColor = Color.White;
-            btnHuy.Location = new Point(32, 420);
+            btnHuy.Location = new Point(32, 450);
             btnHuy.Name = "btnHuy";
             btnHuy.Size = new Size(144, 46);
-            btnHuy.TabIndex = 10;
+            btnHuy.TabIndex = 9;
             btnHuy.Text = "Hủy";
             btnHuy.UseVisualStyleBackColor = false;
             btnHuy.Click += btnHuy_Click;
@@ -113,10 +115,10 @@
             llbQuenMatKhau.TextAlign = ContentAlignment.MiddleLeft;
             llbQuenMatKhau.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point, 0);
             llbQuenMatKhau.ImageAlign = ContentAlignment.MiddleLeft;
-            llbQuenMatKhau.Location = new Point(32, 490);
+            llbQuenMatKhau.Location = new Point(32, 520);
             llbQuenMatKhau.Name = "llbQuenMatKhau";
             llbQuenMatKhau.Size = new Size(196, 32);
-            llbQuenMatKhau.TabIndex = 8;
+            llbQuenMatKhau.TabIndex = 10;
             llbQuenMatKhau.TabStop = true;
             llbQuenMatKhau.Text = "Quên mật khẩu";
             llbQuenMatKhau.LinkClicked += llbQuenMatKhau_LinkClicked;
@@ -131,14 +133,27 @@
             llbTaoTaiKhoan.TextAlign = ContentAlignment.MiddleRight;
             llbTaoTaiKhoan.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point, 0);
             llbTaoTaiKhoan.ImageAlign = ContentAlignment.MiddleLeft;
-            llbTaoTaiKhoan.Location = new Point(250, 490);
+            llbTaoTaiKhoan.Location = new Point(250, 520);
             llbTaoTaiKhoan.Name = "llbTaoTaiKhoan";
             llbTaoTaiKhoan.Size = new Size(196, 32);
-            llbTaoTaiKhoan.TabIndex = 7;
+            llbTaoTaiKhoan.TabIndex = 11;
             llbTaoTaiKhoan.TabStop = true;
             llbTaoTaiKhoan.Text = "Tạo tài khoản";
             llbTaoTaiKhoan.LinkClicked += llbTaoTaiKhoan_LinkClicked;
             // 
+            // chkGhiNho
+            //
+            chkGhiNho.AutoSize = true;
+            chkGhiNho.BackColor = Color.Transparent;
+            chkGhiNho.Cursor = Cursors.Hand;
+            chkGhiNho.Font = new Font("Segoe UI", 9.5F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            chkGhiNho.ForeColor = Color.FromArgb(255, 247, 232);
+            chkGhiNho.Location = new Point(177, 406);
+            chkGhiNho.Name = "chkGhiNho";
+            chkGhiNho.TabIndex = 7;
+            chkGhiNho.Text = "Ghi nhớ mật khẩu";
+            chkGhiNho.UseVisualStyleBackColor = false;
+            //
             // tb2
             // 
             tb2.BackColor = Color.FromArgb(255, 248, 236);
@@ -210,6 +225,7 @@
 
         private TextBox tb1;
         private TextBox tb2;
+        private CheckBox chkGhiNho;
         private LinkLabel llbQuenMatKhau;
         private LinkLabel llbTaoTaiKhoan;
         private PictureBox picGif;
