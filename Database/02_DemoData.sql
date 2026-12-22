@@ -1,8 +1,10 @@
-﻿-- 02 • Dữ liệu mẫu tùy chọn cho CinemaDB, chỉ dùng để thử nghiệm.
--- Chạy sau 01_CreateDatabase.sql hoặc trên database đã nâng cấp bằng 03.
+﻿-- 02 • Dữ liệu mẫu cho CinemaDB. Cài mới thì chạy sau 01_CreateDatabase.sql.
+-- Với CinemaDB đã có đủ các cột phim, chạy thẳng file này trong SSMS.
+-- Cập nhật tại chỗ 10 phim mẫu cũ theo tên và poster, giữ MaPhim và các vé.
+-- Các trường thông tin phim, trailer và liên kết thể loại mẫu sẽ được đồng bộ lại.
+-- Giữ trạng thái phim đã có. Phim mới dùng trạng thái Đang chiếu để thử đặt vé.
+-- Lịch chiếu mô phỏng hai ngày tới theo giờ Việt Nam, độc lập với ngày công chiếu.
 -- Trên Azure SQL, kết nối trực tiếp tới CinemaDB trước khi chạy.
--- Chạy lại để bổ sung các suất chưa trùng cho hai ngày tới theo giờ Việt Nam.
--- Giữ nguyên tài khoản, điểm, poster và sơ đồ ghế đã thiết lập.
 
 USE [CinemaDB];
 
@@ -20,75 +22,158 @@ BEGIN TRY
 
     DECLARE @HomNay DATE = CONVERT(DATE, DATEADD(HOUR, 7, GETUTCDATE()));
 
-    -- 1. THỂ LOẠI: bổ sung nếu tên thể loại chưa tồn tại.
-    DECLARE @TheLoaiMau TABLE (TenTheLoai NVARCHAR(100) PRIMARY KEY);
-    INSERT INTO @TheLoaiMau VALUES
-        (N'Hành động'), (N'Hài'), (N'Tình cảm'),
-        (N'Hoạt hình'), (N'Kinh dị'), (N'Khoa học viễn tưởng');
-
-    INSERT INTO dbo.TheLoai (TenTheLoai)
-    SELECT m.TenTheLoai
-    FROM @TheLoaiMau m
-    WHERE NOT EXISTS (
-        SELECT 1 FROM dbo.TheLoai t WHERE t.TenTheLoai = m.TenTheLoai
-    );
-
-    -- 2. PHIM: tên phim giả lập, có tiền tố DEMO để dễ nhận biết.
-    -- Đường dẫn tương đối trong src/App/Images/Posters.
+    -- 1. DANH MỤC PHIM. Poster nằm trong src/App/Images/Posters.
+    -- Ngày khởi chiếu theo định dạng yyyyMMdd, ưu tiên ngày ra rạp chính thức.
+    -- M02 dùng bản Nhật 1982, trailer tổng hợp từ 02:57. M08 là My Love (2021).
+    -- Quy ước để demo: M02 loại phổ thông tại Nhật -> P, M08 PG-13 trên iQIYI -> T13.
+    -- TenCu và SoPhutCu chỉ dùng để nhận diện dữ liệu của bản demo trước.
     DECLARE @PhimMau TABLE (
         STT INT PRIMARY KEY,
+        TenCu NVARCHAR(200) NOT NULL UNIQUE,
+        SoPhutCu INT NOT NULL,
         TenPhim NVARCHAR(200) NOT NULL UNIQUE,
         ThoiLuong INT NOT NULL,
+        NgayKhoiChieu DATE NOT NULL,
+        QuocGia NVARCHAR(50) NOT NULL,
+        DoTuoi VARCHAR(10) NOT NULL,
         TheLoai1 NVARCHAR(100) NOT NULL,
         TheLoai2 NVARCHAR(100) NULL,
-        Poster NVARCHAR(500) NOT NULL
+        TheLoai3 NVARCHAR(100) NULL,
+        Poster NVARCHAR(500) NOT NULL,
+        Trailer NVARCHAR(500) NOT NULL,
+        MoTa NVARCHAR(MAX) NOT NULL
     );
-    INSERT INTO @PhimMau VALUES
-        (1, N'DEMO - Mật mã thành phố', 120, N'Hành động', N'Khoa học viễn tưởng', N'M01.jpeg'),
-        (2, N'DEMO - Chuyến xe mùa hè', 105, N'Hài', N'Tình cảm', N'M02.jpeg'),
-        (3, N'DEMO - Hành tinh xanh', 130, N'Khoa học viễn tưởng', N'Hành động', N'M03.jpeg'),
-        (4, N'DEMO - Vương quốc mây',  95, N'Hoạt hình', N'Hài', N'M04.jpeg'),
-        (5, N'DEMO - Căn phòng bí ẩn', 110, N'Kinh dị', NULL, N'M05.jpeg'),
-        (6, N'DEMO - Gặp nhau ngày mưa', 115, N'Tình cảm', NULL, N'M06.jpeg'),
-        (7, N'DEMO - Cuộc đua ánh sáng', 140, N'Hành động', NULL, N'M07.jpeg'),
-        (8, N'DEMO - Người bạn tí hon', 90, N'Hoạt hình', N'Hài', N'M08.jpeg'),
-        (9, N'DEMO - Bóng tối cuối phố', 100, N'Kinh dị', NULL, N'U01.jpg'),
-        (10, N'DEMO - Ngày mai rực rỡ', 125, N'Tình cảm', N'Hài', N'U02.jpeg');
 
-    -- TenPhim không có UNIQUE trong schema gốc. Dừng lại nếu
-    -- tên demo đã bị trùng nhiều dòng để tránh liên kết sai phim.
-    IF EXISTS (
-        SELECT p.TenPhim
-        FROM dbo.Phim p JOIN @PhimMau m ON p.TenPhim = m.TenPhim
-        GROUP BY p.TenPhim HAVING COUNT(*) > 1
-    )
+    INSERT INTO @PhimMau
+        (STT, TenCu, SoPhutCu, TenPhim, ThoiLuong, NgayKhoiChieu, QuocGia, DoTuoi,
+         TheLoai1, TheLoai2, TheLoai3, Poster, Trailer, MoTa)
+    VALUES
+        (1, N'DEMO - Mật mã thành phố', 120,
+         N'Mưa Đỏ', 124, '20250822', N'Việt Nam', 'T13',
+         N'Chiến tranh', N'Hành động', NULL, N'M01.jpeg',
+         N'https://www.youtube.com/watch?v=BD6PoZJdt_M',
+         N'Mùa hè năm 1972, Cường cùng những người lính trẻ băng qua sông Thạch Hãn để bảo vệ Thành cổ Quảng Trị. Trong 81 ngày đêm chiến đấu, họ chia sẻ với nhau cả nỗi sợ lẫn những ước mơ còn dang dở.'),
+
+        (2, N'DEMO - Chuyến xe mùa hè', 105,
+         N'Doraemon: Nobita thám hiểm vùng đất mới', 92, '19820313', N'Nhật Bản', 'P',
+         N'Hoạt hình', N'Phiêu lưu', N'Gia đình', N'M02.jpeg',
+         N'https://www.youtube.com/watch?v=hLPH2X0gTcA&t=177s',
+         N'Chú chó Peko tìm thấy bức ảnh chụp một pho tượng bí ẩn giữa rừng rậm châu Phi. Doraemon, Nobita và nhóm bạn lên đường tìm pho tượng rồi khám phá bí mật về quê hương của Peko.'),
+
+        (3, N'DEMO - Hành tinh xanh', 130,
+         N'Địa Đạo: Mặt Trời Trong Bóng Tối', 125, '20250404', N'Việt Nam', 'T16',
+         N'Lịch sử', N'Chiến tranh', N'Hành động', N'M03.jpeg',
+         N'https://www.youtube.com/watch?v=xh6IDHjvytU',
+         N'Năm 1967, đội du kích của Bảy Theo nhận nhiệm vụ bảo vệ một nhóm tình báo trong địa đạo Củ Chi. Mỗi lần liên lạc với bên ngoài đều có thể khiến cả căn cứ bị phát hiện.'),
+
+        (4, N'DEMO - Vương quốc mây', 95,
+         N'Bố Già', 128, '20210312', N'Việt Nam', 'T13',
+         N'Hài', N'Gia đình', NULL, N'M04.jpeg',
+         N'https://www.youtube.com/watch?v=RT5agCvvDz8',
+         N'Trong một con hẻm ở Sài Gòn, Ba Sang luôn lo chuyện của cả đại gia đình. Quắn muốn cha sống cho mình nhiều hơn, nhưng cách hai cha con bày tỏ tình thương lại thường dẫn đến những cuộc cãi vã.'),
+
+        (5, N'DEMO - Căn phòng bí ẩn', 110,
+         N'Đào, Phở và Piano', 100, '20240210', N'Việt Nam', 'T13',
+         N'Lịch sử', N'Chiến tranh', N'Tình cảm', N'M05.jpeg',
+         N'https://www.youtube.com/watch?v=qn1t_biQigc',
+         N'Hà Nội, tháng 2 năm 1947. Giữa những giờ cuối ở chiến lũy, một đôi trẻ tìm cách gặp lại nhau. Quanh họ, người họa sĩ, vợ chồng bán phở và những người ở lại đều có điều muốn làm trước lúc rời phố.'),
+
+        (6, N'DEMO - Gặp nhau ngày mưa', 115,
+         N'Bò Sữa Bay', 108, '20261106', N'Việt Nam', 'T18',
+         N'Hài', N'Tình cảm', N'Hành động', N'M06.jpeg',
+         N'https://www.youtube.com/watch?v=RanFyuYyxdQ',
+         N'Tại một trang trại ở Mộc Châu, nhóm nghiên cứu theo đuổi công thức sữa có thể giúp con người hồi phục và trẻ lại. Bí mật của trang trại kéo những người trẻ vào hàng loạt tình huống trớ trêu.'),
+
+        (7, N'DEMO - Cuộc đua ánh sáng', 140,
+         N'Mắt Biếc', 117, '20191220', N'Việt Nam', 'T16',
+         N'Tình cảm', N'Tâm lý', NULL, N'M07.jpeg',
+         N'https://www.youtube.com/watch?v=ITlQ0oU7tDA',
+         N'Ngạn và Hà Lan lớn lên bên nhau ở làng Đo Đo. Khi cả hai ra thành phố đi học, Hà Lan bị cuốn vào một cuộc sống mới còn Ngạn vẫn giữ tình cảm từ thời thơ ấu.'),
+
+        (8, N'DEMO - Người bạn tí hon', 90,
+         N'Hôn Lễ Của Em', 115, '20210430', N'Trung Quốc', 'T13',
+         N'Tình cảm', N'Tâm lý', NULL, N'M08.jpeg',
+         N'https://www.youtube.com/watch?v=E1hcn8pI3a8',
+         N'Châu Tiêu Tề, một nam sinh giỏi bơi lội, phải lòng cô bạn mới chuyển trường Vưu Vịnh Từ. Suốt mười lăm năm, những lần gặp lại đặt cả hai trước các lựa chọn khác nhau về tình yêu và tương lai.'),
+
+        (9, N'DEMO - Bóng tối cuối phố', 100,
+         N'Lật Mặt 8: Vòng Tay Nắng', 135, '20250430', N'Việt Nam', 'T13',
+         N'Gia đình', N'Tâm lý', N'Tình cảm', N'U01.jpg',
+         N'https://www.youtube.com/watch?v=9Rj2V8qvKoc',
+         N'Một chàng trai muốn theo đuổi âm nhạc trong khi cha mong con có một tương lai ổn định. Ước mơ lên sân khấu của cậu khiến ba thế hệ trong gia đình phải học cách lắng nghe nhau.'),
+
+        (10, N'DEMO - Ngày mai rực rỡ', 125,
+         N'Avatar: Lửa và Tro Tàn', 197, '20251219', N'Mỹ', 'T13',
+         N'Khoa học viễn tưởng', N'Hành động', N'Phiêu lưu', N'U02.jpeg',
+         N'https://www.youtube.com/watch?v=wIiASgAkk7g',
+         N'Sau khi mất con trai, Jake và Neytiri đối mặt với nỗi đau theo những cách khác nhau. Trên Pandora, cuộc chạm trán với tộc Tro do Varang dẫn dắt đẩy gia đình Sully vào một cuộc chiến mới.');
+
+    -- 2. Dùng lại đúng bản ghi cũ. Nếu gặp hai phim cùng tên, tên cũ lẫn
+    -- tên mới, hoặc poster khác, dừng trước khi ghi để tránh sửa nhầm phim.
+    DECLARE @DaCo TABLE (STT INT, MaPhim INT PRIMARY KEY, DungPoster BIT);
+    INSERT INTO @DaCo (STT, MaPhim, DungPoster)
+    SELECT m.STT, p.MaPhim,
+           CASE WHEN RIGHT(N'/' + REPLACE(RTRIM(p.Poster), N'\', N'/'),
+                           LEN(m.Poster) + 1) = N'/' + m.Poster
+                     OR (p.TenPhim = m.TenCu AND NULLIF(LTRIM(RTRIM(p.Poster)), N'') IS NULL)
+                THEN 1 ELSE 0 END
+    FROM @PhimMau m
+    JOIN dbo.Phim p WITH (UPDLOCK, HOLDLOCK) ON p.TenPhim IN (m.TenCu, m.TenPhim);
+
+    IF EXISTS (SELECT STT FROM @DaCo GROUP BY STT HAVING COUNT(*) > 1 OR MIN(CONVERT(INT, DungPoster)) = 0)
     BEGIN
-        ;THROW 50031, N'Tên phim Demo bị trùng. Hãy kiểm tra bảng Phim!', 1;
+        SELECT p.MaPhim, p.TenPhim, p.Poster, m.Poster AS PosterMau
+        FROM @DaCo d JOIN dbo.Phim p ON p.MaPhim = d.MaPhim
+        JOIN @PhimMau m ON m.STT = d.STT
+        WHERE d.DungPoster = 0 OR d.STT IN (SELECT STT FROM @DaCo GROUP BY STT HAVING COUNT(*) > 1);
+        THROW 50031, N'Trùng phim hoặc poster khác mẫu. Xem các dòng trên và kiểm tra trước khi chạy lại.', 1;
     END;
 
-    INSERT INTO dbo.Phim (TenPhim, ThoiLuong, NgayKhoiChieu, Poster, TrangThai)
-    SELECT m.TenPhim, m.ThoiLuong,
-           DATEADD(DAY, -m.STT, @HomNay), m.Poster, N'Đang chiếu'
-    FROM @PhimMau m
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.Phim p WHERE p.TenPhim = m.TenPhim);
-
-    -- Bổ sung poster còn thiếu cho phim demo cũ, giữ ảnh đã thay thủ công.
-    UPDATE p SET Poster = m.Poster
+    UPDATE p
+    SET TenPhim = m.TenPhim, ThoiLuong = m.ThoiLuong, NgayKhoiChieu = m.NgayKhoiChieu,
+        QuocGia = m.QuocGia, DoTuoi = m.DoTuoi, Poster = m.Poster,
+        Trailer = m.Trailer, MoTa = m.MoTa
     FROM dbo.Phim p
-    JOIN @PhimMau m ON m.TenPhim = p.TenPhim
-    WHERE NULLIF(LTRIM(RTRIM(p.Poster)), N'') IS NULL;
+    JOIN @DaCo d ON d.MaPhim = p.MaPhim
+    JOIN @PhimMau m ON m.STT = d.STT;
 
-    -- 3. PHIM_THELOAI: liên kết N-N bằng mã thật trong database.
-    INSERT INTO dbo.Phim_TheLoai (MaPhim, MaTheLoai)
-    SELECT p.MaPhim, t.MaTheLoai
+    INSERT INTO dbo.Phim
+        (TenPhim, ThoiLuong, NgayKhoiChieu, QuocGia, DoTuoi, Poster, Trailer, MoTa, TrangThai)
+    SELECT m.TenPhim, m.ThoiLuong, m.NgayKhoiChieu, m.QuocGia, m.DoTuoi,
+           m.Poster, m.Trailer, m.MoTa, N'Đang chiếu'
     FROM @PhimMau m
-    JOIN dbo.Phim p ON p.TenPhim = m.TenPhim
-    CROSS APPLY (VALUES (m.TheLoai1), (m.TheLoai2)) AS x(TenTheLoai)
-    JOIN dbo.TheLoai t ON t.TenTheLoai = x.TenTheLoai
-    WHERE NOT EXISTS (
-        SELECT 1 FROM dbo.Phim_TheLoai pt
-        WHERE pt.MaPhim = p.MaPhim AND pt.MaTheLoai = t.MaTheLoai
+    WHERE NOT EXISTS (SELECT 1 FROM @DaCo d WHERE d.STT = m.STT);
+
+    -- 3. Đồng bộ thể loại của 10 phim mẫu. Giữ nguyên danh mục dùng chung.
+    DECLARE @NhomPhim TABLE (
+        MaPhim INT, TenTheLoai NVARCHAR(100), PRIMARY KEY (MaPhim, TenTheLoai)
     );
+    INSERT INTO @NhomPhim (MaPhim, TenTheLoai)
+    SELECT DISTINCT p.MaPhim, x.TenTheLoai
+    FROM @PhimMau m JOIN dbo.Phim p ON p.TenPhim = m.TenPhim
+    CROSS APPLY (VALUES (m.TheLoai1), (m.TheLoai2), (m.TheLoai3)) x(TenTheLoai)
+    WHERE x.TenTheLoai IS NOT NULL;
+
+    DECLARE @TheLoaiMau TABLE (TenTheLoai NVARCHAR(100) PRIMARY KEY);
+    INSERT INTO @TheLoaiMau SELECT DISTINCT TenTheLoai FROM @NhomPhim;
+    IF NOT EXISTS (SELECT 1 FROM @TheLoaiMau WHERE TenTheLoai = N'Kinh dị')
+        INSERT INTO @TheLoaiMau VALUES (N'Kinh dị');
+
+    INSERT INTO dbo.TheLoai (TenTheLoai)
+    SELECT m.TenTheLoai FROM @TheLoaiMau m
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.TheLoai t WHERE t.TenTheLoai = m.TenTheLoai);
+
+    DELETE pt
+    FROM dbo.Phim_TheLoai pt JOIN dbo.TheLoai t ON t.MaTheLoai = pt.MaTheLoai
+    WHERE EXISTS (SELECT 1 FROM @NhomPhim n WHERE n.MaPhim = pt.MaPhim)
+      AND NOT EXISTS (SELECT 1 FROM @NhomPhim n
+                      WHERE n.MaPhim = pt.MaPhim AND n.TenTheLoai = t.TenTheLoai);
+
+    INSERT INTO dbo.Phim_TheLoai (MaPhim, MaTheLoai)
+    SELECT n.MaPhim, t.MaTheLoai
+    FROM @NhomPhim n JOIN dbo.TheLoai t ON t.TenTheLoai = n.TenTheLoai
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.Phim_TheLoai pt
+                      WHERE pt.MaPhim = n.MaPhim AND pt.MaTheLoai = t.MaTheLoai);
 
     -- 4. PHÒNG CHIẾU: tạo 4 phòng, không gán MaPhong cố định.
     DECLARE @PhongMau TABLE (STT INT PRIMARY KEY, TenPhong NVARCHAR(50) UNIQUE);
@@ -121,11 +206,15 @@ BEGIN TRY
     -- Thời gian kết thúc tính theo thời lượng phim thực tế.
     DECLARE @NgayBatDau DATE = DATEADD(DAY, 1, @HomNay);
 
-    ;WITH LichMau AS (
+    DECLARE @LichMau TABLE (
+        MaPhong INT, MaPhim INT, BatDau DATETIME, ThoiLuong INT,
+        SoPhutCu INT, GiaVe DECIMAL(18,2), PRIMARY KEY (MaPhong, BatDau)
+    );
+    INSERT INTO @LichMau (MaPhong, MaPhim, BatDau, ThoiLuong, SoPhutCu, GiaVe)
         SELECT p.MaPhong, f.MaPhim,
                DATEADD(MINUTE, k.PhutBatDau,
                    CAST(DATEADD(DAY, n.SoNgay, @NgayBatDau) AS DATETIME)) AS BatDau,
-               f.ThoiLuong,
+               f.ThoiLuong, pm.SoPhutCu,
                CAST(70000 + (k.STT - 1) * 10000 AS DECIMAL(18,2)) AS GiaVe
         FROM @PhongMau m
         JOIN dbo.PhongChieu p ON p.TenPhong = m.TenPhong
@@ -133,13 +222,31 @@ BEGIN TRY
         CROSS JOIN (VALUES (1,540), (2,780), (3,1020)) k(STT, PhutBatDau)
         JOIN @PhimMau pm ON pm.STT = ((m.STT - 1) * 3 + k.STT - 1) % 10 + 1
         JOIN dbo.Phim f ON f.TenPhim = pm.TenPhim
-        WHERE p.TrangThai = N'Hoạt động' AND f.TrangThai = N'Đang chiếu'
-    )
+        WHERE p.TrangThai = N'Hoạt động' AND f.TrangThai = N'Đang chiếu';
+
+    -- Chỉ sửa giờ kết thúc của suất khớp mẫu cũ trong hai ngày trên,
+    -- chưa bán vé, còn đủ 15 phút dọn phòng và giữ nguyên giờ bắt đầu.
+    UPDATE lc
+    SET ThoiGianKetThuc = DATEADD(MINUTE, m.ThoiLuong, m.BatDau)
+    FROM dbo.LichChieu lc
+    JOIN @LichMau m ON m.MaPhong = lc.MaPhong AND m.MaPhim = lc.MaPhim
+        AND m.BatDau = lc.ThoiGianBatDau AND m.GiaVe = lc.GiaVeCoBan
+    WHERE lc.TrangThai = N'Sắp chiếu' AND m.ThoiLuong <> m.SoPhutCu
+      AND lc.ThoiGianKetThuc = DATEADD(MINUTE, m.SoPhutCu, m.BatDau)
+      AND NOT EXISTS (SELECT 1 FROM dbo.Ve v WITH (UPDLOCK, HOLDLOCK)
+                      WHERE v.MaLichChieu = lc.MaLichChieu)
+      AND NOT EXISTS (
+          SELECT 1 FROM dbo.LichChieu k
+          WHERE k.MaPhong = lc.MaPhong AND k.MaLichChieu <> lc.MaLichChieu
+            AND m.BatDau < DATEADD(MINUTE, 15, k.ThoiGianKetThuc)
+            AND k.ThoiGianBatDau < DATEADD(MINUTE, m.ThoiLuong + 15, m.BatDau)
+      );
+
     INSERT INTO dbo.LichChieu
         (MaPhim, MaPhong, ThoiGianBatDau, ThoiGianKetThuc, GiaVeCoBan, TrangThai)
     SELECT m.MaPhim, m.MaPhong, m.BatDau,
            DATEADD(MINUTE, m.ThoiLuong, m.BatDau), m.GiaVe, N'Sắp chiếu'
-    FROM LichMau m
+    FROM @LichMau m
     -- Bỏ qua lịch đã có hoặc lịch xung đột khoảng dọn phòng 15 phút.
     WHERE NOT EXISTS (
         SELECT 1 FROM dbo.LichChieu lc
@@ -211,6 +318,26 @@ BEGIN TRY
 
     SELECT N'Đã bổ sung dữ liệu Demo thành công!' AS KetQua;
 
+    -- Kiểm tra thông tin đang lưu. Nếu có suất giữ thời lượng cũ,
+    -- xem lại vé đã bán và lịch của phòng trước khi đổi giờ thủ công.
+    SELECT p.MaPhim, p.TenPhim, p.ThoiLuong, p.NgayKhoiChieu, p.QuocGia, p.DoTuoi,
+           g.TheLoai, p.Poster, p.Trailer, p.MoTa, p.TrangThai
+    FROM @PhimMau m JOIN dbo.Phim p ON p.TenPhim = m.TenPhim
+    OUTER APPLY (
+        SELECT STRING_AGG(CONVERT(NVARCHAR(MAX), t.TenTheLoai), N', ') AS TheLoai
+        FROM dbo.Phim_TheLoai pt JOIN dbo.TheLoai t ON t.MaTheLoai = pt.MaTheLoai
+        WHERE pt.MaPhim = p.MaPhim
+    ) g
+    ORDER BY m.STT;
+
+    SELECT lc.MaLichChieu, p.TenPhim, lc.ThoiGianBatDau, lc.ThoiGianKetThuc,
+           p.ThoiLuong AS SoPhutPhim, N'Giữ nguyên giờ đã lập' AS GhiChu
+    FROM dbo.LichChieu lc JOIN dbo.Phim p ON p.MaPhim = lc.MaPhim
+    JOIN @PhimMau m ON m.TenPhim = p.TenPhim
+    WHERE lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
+      AND lc.ThoiGianKetThuc <> DATEADD(MINUTE, p.ThoiLuong, lc.ThoiGianBatDau)
+    ORDER BY lc.ThoiGianBatDau;
+
     -- Thống kê dữ liệu Demo (bao gồm các mục đã có từ lần chạy trước).
     SELECT N'Thể loại' AS NoiDung, COUNT(*) AS SoLuong
     FROM dbo.TheLoai t JOIN @TheLoaiMau m ON m.TenTheLoai = t.TenTheLoai
@@ -231,7 +358,7 @@ BEGIN TRY
     UNION ALL
     SELECT N'Dịch vụ', COUNT(*) FROM dbo.DichVu d JOIN @DichVuMau m ON m.TenDichVu = d.TenDichVu
     UNION ALL
-    SELECT N'Khách hàng Demo mới', COUNT(*) FROM dbo.KhachHang kh JOIN @KhachMau m ON m.TenDangNhap = kh.TenDangNhap;
+    SELECT N'Khách hàng Demo', COUNT(*) FROM dbo.KhachHang kh JOIN @KhachMau m ON m.TenDangNhap = kh.TenDangNhap;
 
     SELECT p.MaPhong, p.TenPhong, COUNT(g.MaGhe) AS SoLuongGhe
     FROM dbo.PhongChieu p JOIN @PhongMau m ON m.TenPhong = p.TenPhong

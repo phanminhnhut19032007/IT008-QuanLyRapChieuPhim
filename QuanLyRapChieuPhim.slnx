@@ -2,7 +2,6 @@
   <Folder Name="/Database/">
     <File Path="Database/01_CreateDatabase.sql" />
     <File Path="Database/02_DemoData.sql" />
-    <File Path="Database/03_UpdateDatabase.sql" />
   </Folder>
   <Project Path="src/App/QuanLyRapChieuPhim.GUI.csproj" />
   <Project Path="src/BUS/QuanLyRapChieuPhim.BUS.csproj" />
