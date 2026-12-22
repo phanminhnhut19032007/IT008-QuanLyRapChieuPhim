@@ -28,7 +28,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
         DurationMinutes = r.GetInt32(11), Genre = r.IsDBNull(12) ? "" : r.GetString(12)
     };
 
-    public DateTime ServerNow() => database.Read("SELECT GETDATE();", r => r.GetDateTime(0)).Single();
+    public DateTime ServerNow() => database.Read("SELECT DATEADD(HOUR, 7, GETUTCDATE());", r => r.GetDateTime(0)).Single();
 
     public List<CinemaMovieDTO> GetMovies() => database.Read("""
         SELECT MaPhim, TenPhim, ThoiLuong FROM dbo.Phim
@@ -46,7 +46,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
 
             WHERE lc.ThoiGianBatDau >= @Tu AND lc.ThoiGianBatDau < @Den
               AND (@ChiSuatMo = 0 OR
-                  (lc.TrangThai = N'Sắp chiếu' AND lc.ThoiGianBatDau > GETDATE()
+                  (lc.TrangThai = N'Sắp chiếu' AND lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
                    AND p.TrangThai = N'Hoạt động'))
             ORDER BY lc.ThoiGianBatDau, lc.MaLichChieu;
             """, Map, Date("@Tu", start), Date("@Den", end), Int("@ChiSuatMo", customersOnly ? 1 : 0));
@@ -54,7 +54,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
     public CinemaShowtimeDTO? GetBookable(int id) => database.Read(ShowtimeSelect + """
 
         WHERE lc.MaLichChieu = @MaLichChieu AND lc.TrangThai = N'Sắp chiếu'
-          AND lc.ThoiGianBatDau > GETDATE() AND p.TrangThai = N'Hoạt động';
+          AND lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE()) AND p.TrangThai = N'Hoạt động';
         """, Map, Int("@MaLichChieu", id)).SingleOrDefault();
 
     public bool HasConflict(CinemaShowtimeDTO showtime)
@@ -72,7 +72,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
     {
         // Trigger kiểm tra trùng lịch trong cùng giao dịch ghi.
         const string eligibility = """
-            @BatDau > GETDATE()
+            @BatDau > DATEADD(HOUR, 7, GETUTCDATE())
             AND EXISTS (SELECT 1 FROM dbo.Phim WITH (HOLDLOCK)
                 WHERE MaPhim = @MaPhim AND TrangThai = N'Đang chiếu' AND ThoiLuong = @ThoiLuong)
             AND EXISTS (SELECT 1 FROM dbo.PhongChieu WITH (HOLDLOCK)
@@ -89,7 +89,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
             UPDATE dbo.LichChieu SET MaPhim = @MaPhim, MaPhong = @MaPhong,
                 ThoiGianBatDau = @BatDau, ThoiGianKetThuc = @KetThuc, GiaVeCoBan = @Gia
             WHERE MaLichChieu = @MaLichChieu AND TrangThai = N'Sắp chiếu'
-              AND ThoiGianBatDau > GETDATE()
+              AND ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
               AND NOT EXISTS (SELECT 1 FROM dbo.Ve WITH (UPDLOCK, HOLDLOCK)
                   WHERE MaLichChieu = @MaLichChieu)
               AND
@@ -103,7 +103,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
     public bool Cancel(int id) => database.Execute("""
         UPDATE dbo.LichChieu SET TrangThai = N'Đã hủy'
         WHERE MaLichChieu = @MaLichChieu AND TrangThai = N'Sắp chiếu'
-          AND ThoiGianBatDau > GETDATE()
+          AND ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
           AND NOT EXISTS (SELECT 1 FROM dbo.Ve WITH (UPDLOCK, HOLDLOCK)
               WHERE MaLichChieu = @MaLichChieu);
         """, Int("@MaLichChieu", id)) == 1;

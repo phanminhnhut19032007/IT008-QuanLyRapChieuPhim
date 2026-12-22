@@ -7,6 +7,10 @@ namespace Cinema.DAL.SqlServer;
 
 public sealed class ThanhToanDAL(SqlCinemaDatabase database)
 {
+    public int GetBalance(int customerId) => database.Read(
+        "SELECT DiemTichLuy FROM dbo.KhachHang WHERE MaKH = @MaKH;",
+        r => r.GetInt32(0), Int("@MaKH", customerId)).Single();
+
     public int? Pay(int customerId, CinemaOrderDTO order)
     {
         using var seats = new DataTable();
@@ -76,13 +80,14 @@ public sealed class ThanhToanDAL(SqlCinemaDatabase database)
 
         using var payment = Command(connection, "dbo.usp_ThanhToanDatVe",
             Int("@MaLichChieu", order.Showtime.Id), Int("@MaKH", customerId),
-            Text("@PhuongThucThanhToan", 50, "Tiền mặt"), SeatParameter(seats), ServiceParameter(services));
+            Text("@PhuongThucThanhToan", 50, "Tiền mặt"), SeatParameter(seats), ServiceParameter(services),
+            Int("@DiemDaDung", order.PointsUsed));
         payment.CommandType = CommandType.StoredProcedure;
         payment.Transaction = transaction;
         int invoiceId;
         using (var reader = payment.ExecuteReader())
         {
-            if (!reader.Read() || reader.GetDecimal(3) != order.Total)
+            if (!reader.Read() || reader.GetDecimal(3) != order.Total || reader.GetInt32(4) != order.PointsEarned)
                 throw new InvalidOperationException("Tổng tiền lưu khác với tổng tiền đã xác nhận.");
 
             invoiceId = reader.GetInt32(0);

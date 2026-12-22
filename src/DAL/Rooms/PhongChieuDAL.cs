@@ -94,7 +94,7 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
                 THROW 50013, N'Không thể xóa ghế đã có vé. Hãy giữ lại vị trí đó.', 1;
             IF EXISTS (SELECT 1 FROM dbo.Ghe g JOIN @Draft d ON g.MaGhe = d.MaGhe
                 JOIN dbo.Ve v ON v.MaGhe = g.MaGhe JOIN dbo.LichChieu l ON l.MaLichChieu = v.MaLichChieu
-                WHERE g.MaPhong = @MaPhong AND l.ThoiGianKetThuc > GETDATE() AND l.TrangThai <> N'Đã hủy'
+                WHERE g.MaPhong = @MaPhong AND l.ThoiGianKetThuc > DATEADD(HOUR, 7, GETUTCDATE()) AND l.TrangThai <> N'Đã hủy'
                   AND (g.ViTriDoi <> d.ViTriDoi OR d.BiKhoa = 1 OR d.BoTrong = 1))
                 THROW 50013, N'Không thể khóa, ghép đôi, tách đôi hoặc bỏ trống ghế đã bán cho suất chưa kết thúc.', 1;
 

@@ -1,7 +1,9 @@
 #nullable enable
 using System.Globalization;
 using System.Text;
+using Cinema.BUS.Imaging;
 using Cinema.BUS.SqlServer;
+using Cinema.FuntionHelper;
 using Cinema.DTO.SqlServer;
 
 namespace Cinema.GUI.Forms.SqlServer;
@@ -13,6 +15,7 @@ public sealed partial class frmDichVu : CinemaForm
     private List<CinemaServiceDTO> _catalog = [];
     private CinemaServiceDTO? _editing;
     private string? _path;
+    private ImageUpload? _pendingImage;
     private bool _binding = true;
     private bool _details = true;
     private bool _dirty;
@@ -43,7 +46,7 @@ public sealed partial class frmDichVu : CinemaForm
         foreach (var button in new[] { btnCapNhatDichVu, btnXoaDichVu, btnXoaAnh, btnAnhMacDinh })
         {
             var active = button.BackColor;
-            button.EnabledChanged += (_, _) => button.BackColor = button.Enabled ? active : Color.FromArgb(180, 190, 210);
+            button.EnabledChanged += (_, _) => button.BackColor = button.Enabled ? active : CinemaTheme.Muted;
         }
         txtTimDichVu.KeyDown += (_, e) =>
         {
@@ -71,9 +74,9 @@ public sealed partial class frmDichVu : CinemaForm
         string value = e.Index < 0 ? combo.Text : combo.GetItemText(combo.Items[e.Index]) ?? "";
         bool selected = combo.Enabled && e.State.HasFlag(DrawItemState.Selected)
             && !e.State.HasFlag(DrawItemState.ComboBoxEdit);
-        using var fill = new SolidBrush(selected ? Color.FromArgb(44, 34, 85) : combo.BackColor);
+        using var fill = new SolidBrush(selected ? CinemaTheme.Selection : combo.BackColor);
         e.Graphics.FillRectangle(fill, e.Bounds);
-        TextRenderer.DrawText(e.Graphics, value, e.Font, e.Bounds, selected ? Color.FromArgb(243, 234, 40) : combo.ForeColor,
+        TextRenderer.DrawText(e.Graphics, value, e.Font, e.Bounds, selected ? CinemaTheme.Accent : combo.ForeColor,
             TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
     }
 
@@ -135,6 +138,7 @@ public sealed partial class frmDichVu : CinemaForm
 
     private void BtnAnhMacDinh_Click(object? sender, EventArgs e)
     {
+        _pendingImage = null;
         _path = null;
         _dirty = true;
         ShowImage();
@@ -142,6 +146,7 @@ public sealed partial class frmDichVu : CinemaForm
 
     private void BtnXoaAnh_Click(object? sender, EventArgs e)
     {
+        _pendingImage = null;
         _path = "";
         _dirty = true;
         ShowImage();
@@ -167,7 +172,7 @@ public sealed partial class frmDichVu : CinemaForm
     {
         if (_binding) return;
         if (!_details) cboLoai.SelectedItem = DichVuBUS.InferCategory(txtTenDichVu.Text);
-        if (_path is null) ShowImage();
+        if (_path is null && _pendingImage is null) ShowImage();
     }
 
     private void BoLoc_Changed(object? sender, EventArgs e)
@@ -222,6 +227,7 @@ public sealed partial class frmDichVu : CinemaForm
     {
         _binding = true;
         _editing = item;
+        _pendingImage = null;
         _path = item?.ImagePath;
         txtMa.Text = item is null ? "Tự động" : Code(item);
         txtTenDichVu.Text = item?.Name ?? "";
@@ -284,16 +290,17 @@ public sealed partial class frmDichVu : CinemaForm
         if (dialog.ShowDialog(this) != DialogResult.OK)
             return;
 
-        var chosen = SnackImages.LoadLocal(dialog.FileName, 384);
-        if (chosen is null)
+        try
         {
-            Notify(new ArgumentException("Không đọc được ảnh đã chọn."));
-            return;
+            _pendingImage = ImageHelper.SelectImage(dialog.FileName, out var preview);
+            _dirty = true;
+            SnackImages.Replace(picAnhDichVu, preview);
+            btnXoaAnh.Enabled = btnAnhMacDinh.Enabled = true;
         }
-        _path = dialog.FileName;
-        _dirty = true;
-        SnackImages.Replace(picAnhDichVu, chosen);
-        btnXoaAnh.Enabled = btnAnhMacDinh.Enabled = true;
+        catch (ArgumentException error)
+        {
+            Notify(error);
+        }
     }
 
     private async Task Save()
@@ -304,7 +311,8 @@ public sealed partial class frmDichVu : CinemaForm
             ImagePath = _path, Active = rbDangBan.Checked, Category = cboLoai.Text, Description = txtMoTa.Text
         };
         int id = 0;
-        if (await Work(() => _services.Save(data), savedId => id = savedId))
+        var picture = _pendingImage;
+        if (await Work(() => _services.Save(data, picture), savedId => id = savedId))
         {
             data.Id = id;
             ApplyService(data);

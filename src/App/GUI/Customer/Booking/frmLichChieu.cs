@@ -36,8 +36,8 @@ public sealed partial class frmLichChieu : CinemaForm
             var name = i switch { 0 => "Hôm nay", 1 => "Ngày mai", _ => names[(int)day.DayOfWeek] };
             var button = BookingStyle.Action($"{name}\n{day:dd/MM}");
             button.Tag = day;
-            button.BackColor = i == 0 ? BookingStyle.Yellow : BookingStyle.Tile;
-            button.ForeColor = i == 0 ? MainForm.Navy : CinemaTheme.Text;
+            button.BackColor = i == 0 ? CinemaTheme.Primary : BookingStyle.Tile;
+            button.ForeColor = i == 0 ? Color.White : CinemaTheme.Text;
             button.AutoSize = false;
             button.Dock = DockStyle.Fill;
             button.Click += (_, _) => dtpNgayChieu.Value = day;
@@ -77,8 +77,8 @@ public sealed partial class frmLichChieu : CinemaForm
         foreach (Button tab in days.Controls)
         {
             bool selected = (DateTime)tab.Tag! == day;
-            tab.BackColor = selected ? BookingStyle.Yellow : BookingStyle.Tile;
-            tab.ForeColor = selected ? MainForm.Navy : CinemaTheme.Text;
+            tab.BackColor = selected ? CinemaTheme.Primary : BookingStyle.Tile;
+            tab.ForeColor = selected ? Color.White : CinemaTheme.Text;
         }
         ClearMovies();
         _rows = [];
@@ -149,7 +149,7 @@ public sealed partial class frmLichChieu : CinemaForm
                 button.Tag = slot.Id;
                 button.Padding = new Padding(LogicalToDeviceUnits(10), LogicalToDeviceUnits(6),
                     LogicalToDeviceUnits(10), LogicalToDeviceUnits(6));
-                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(71, 64, 133);
+                button.FlatAppearance.MouseOverBackColor = CinemaTheme.Hover;
                 button.Click += async (_, _) => await Book(slot);
                 slots.Controls.Add(button);
             }

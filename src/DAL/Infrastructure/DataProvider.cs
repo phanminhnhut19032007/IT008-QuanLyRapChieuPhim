@@ -39,6 +39,20 @@ namespace QuanLyRapChieuPhim.DAL
             return data;
         }
 
+        internal async Task<List<T>> ReadAsync<T>(string query, Func<SqlDataReader, T> map,
+            CancellationToken cancellation, params SqlParameter[] parameters)
+        {
+            using var connection = new SqlConnection(connectionSTR);
+            using var command = new SqlCommand(query, connection);
+            command.Parameters.AddRange(parameters);
+            await connection.OpenAsync(cancellation).ConfigureAwait(false);
+            using var reader = await command.ExecuteReaderAsync(cancellation).ConfigureAwait(false);
+            var results = new List<T>();
+            while (await reader.ReadAsync(cancellation).ConfigureAwait(false))
+                results.Add(map(reader));
+            return results;
+        }
+
         public int ExecuteNonQuery(string query, SqlParameter[] parameters = null)
         {
             int data = 0;

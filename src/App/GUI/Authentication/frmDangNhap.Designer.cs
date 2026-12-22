@@ -45,9 +45,7 @@
             // 
             // pblDangNhap
             // 
-            pblDangNhap.BackColor = Color.Transparent;
-            pblDangNhap.BackgroundImage = (Image)resources.GetObject("pblDangNhap.BackgroundImage");
-            pblDangNhap.BackgroundImageLayout = ImageLayout.Stretch;
+            pblDangNhap.BackColor = Color.FromArgb(48, 24, 32);
             pblDangNhap.Controls.Add(btnDangNhap);
             pblDangNhap.Controls.Add(btnHuy);
             pblDangNhap.Controls.Add(picGif);
@@ -58,7 +56,7 @@
             pblDangNhap.Controls.Add(lb2);
             pblDangNhap.Controls.Add(lb1);
             pblDangNhap.Dock = DockStyle.Left;
-            pblDangNhap.ForeColor = SystemColors.ActiveCaption;
+            pblDangNhap.ForeColor = Color.FromArgb(255, 247, 232);
             pblDangNhap.Location = new Point(0, 0);
             pblDangNhap.Name = "pblDangNhap";
             pblDangNhap.Size = new Size(478, 592);
@@ -66,25 +64,31 @@
             // 
             // btnDangNhap
             // 
-            btnDangNhap.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            btnDangNhap.ForeColor = SystemColors.ActiveCaptionText;
-            btnDangNhap.Location = new Point(292, 421);
+            btnDangNhap.Font = new Font("Segoe UI", 10.2F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            btnDangNhap.BackColor = Color.FromArgb(193, 34, 57);
+            btnDangNhap.FlatStyle = FlatStyle.Flat;
+            btnDangNhap.FlatAppearance.BorderSize = 0;
+            btnDangNhap.ForeColor = Color.White;
+            btnDangNhap.Location = new Point(188, 420);
             btnDangNhap.Name = "btnDangNhap";
-            btnDangNhap.Size = new Size(150, 28);
+            btnDangNhap.Size = new Size(258, 46);
             btnDangNhap.TabIndex = 11;
             btnDangNhap.Text = "Đăng nhập";
-            btnDangNhap.UseVisualStyleBackColor = true;
+            btnDangNhap.UseVisualStyleBackColor = false;
             btnDangNhap.Click += btnDangNhap_Click;
             // 
             // btnHuy
             // 
-            btnHuy.ForeColor = SystemColors.ActiveCaptionText;
-            btnHuy.Location = new Point(142, 422);
+            btnHuy.BackColor = Color.FromArgb(27, 74, 64);
+            btnHuy.FlatStyle = FlatStyle.Flat;
+            btnHuy.FlatAppearance.BorderSize = 0;
+            btnHuy.ForeColor = Color.White;
+            btnHuy.Location = new Point(32, 420);
             btnHuy.Name = "btnHuy";
-            btnHuy.Size = new Size(144, 28);
+            btnHuy.Size = new Size(144, 46);
             btnHuy.TabIndex = 10;
             btnHuy.Text = "Hủy";
-            btnHuy.UseVisualStyleBackColor = true;
+            btnHuy.UseVisualStyleBackColor = false;
             btnHuy.Click += btnHuy_Click;
             // 
             // picGif
@@ -92,22 +96,26 @@
             picGif.BackColor = Color.Black;
             picGif.BackgroundImageLayout = ImageLayout.Stretch;
             picGif.Image = (Image)resources.GetObject("picGif.Image");
-            picGif.Location = new Point(102, 23);
+            picGif.Location = new Point(126, 42);
             picGif.Name = "picGif";
-            picGif.Size = new Size(250, 250);
+            picGif.Size = new Size(226, 226);
             picGif.SizeMode = PictureBoxSizeMode.StretchImage;
             picGif.TabIndex = 9;
             picGif.TabStop = false;
             // 
             // llbQuenMatKhau
             // 
-            llbQuenMatKhau.ActiveLinkColor = Color.SkyBlue;
-            llbQuenMatKhau.AutoSize = true;
-            llbQuenMatKhau.Font = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            llbQuenMatKhau.ActiveLinkColor = Color.FromArgb(255, 218, 143);
+            llbQuenMatKhau.LinkColor = Color.FromArgb(255, 231, 186);
+            llbQuenMatKhau.VisitedLinkColor = Color.FromArgb(255, 231, 186);
+            llbQuenMatKhau.LinkBehavior = LinkBehavior.HoverUnderline;
+            llbQuenMatKhau.AutoSize = false;
+            llbQuenMatKhau.TextAlign = ContentAlignment.MiddleLeft;
+            llbQuenMatKhau.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point, 0);
             llbQuenMatKhau.ImageAlign = ContentAlignment.MiddleLeft;
-            llbQuenMatKhau.Location = new Point(147, 465);
+            llbQuenMatKhau.Location = new Point(32, 490);
             llbQuenMatKhau.Name = "llbQuenMatKhau";
-            llbQuenMatKhau.Size = new Size(145, 28);
+            llbQuenMatKhau.Size = new Size(196, 32);
             llbQuenMatKhau.TabIndex = 8;
             llbQuenMatKhau.TabStop = true;
             llbQuenMatKhau.Text = "Quên mật khẩu";
@@ -115,64 +123,71 @@
             // 
             // llbTaoTaiKhoan
             // 
-            llbTaoTaiKhoan.ActiveLinkColor = Color.SkyBlue;
-            llbTaoTaiKhoan.AutoSize = true;
-            llbTaoTaiKhoan.Font = new Font("Segoe UI", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            llbTaoTaiKhoan.ActiveLinkColor = Color.FromArgb(255, 218, 143);
+            llbTaoTaiKhoan.LinkColor = Color.FromArgb(255, 231, 186);
+            llbTaoTaiKhoan.VisitedLinkColor = Color.FromArgb(255, 231, 186);
+            llbTaoTaiKhoan.LinkBehavior = LinkBehavior.HoverUnderline;
+            llbTaoTaiKhoan.AutoSize = false;
+            llbTaoTaiKhoan.TextAlign = ContentAlignment.MiddleRight;
+            llbTaoTaiKhoan.Font = new Font("Segoe UI", 10F, FontStyle.Regular, GraphicsUnit.Point, 0);
             llbTaoTaiKhoan.ImageAlign = ContentAlignment.MiddleLeft;
-            llbTaoTaiKhoan.Location = new Point(307, 465);
+            llbTaoTaiKhoan.Location = new Point(250, 490);
             llbTaoTaiKhoan.Name = "llbTaoTaiKhoan";
-            llbTaoTaiKhoan.Size = new Size(135, 28);
+            llbTaoTaiKhoan.Size = new Size(196, 32);
             llbTaoTaiKhoan.TabIndex = 7;
             llbTaoTaiKhoan.TabStop = true;
-            llbTaoTaiKhoan.Text = "Tạo tài khoản ";
+            llbTaoTaiKhoan.Text = "Tạo tài khoản";
             llbTaoTaiKhoan.LinkClicked += llbTaoTaiKhoan_LinkClicked;
             // 
             // tb2
             // 
+            tb2.BackColor = Color.FromArgb(255, 248, 236);
+            tb2.ForeColor = Color.FromArgb(47, 24, 29);
             tb2.Font = new Font("Segoe UI", 10.8F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            tb2.Location = new Point(145, 371);
+            tb2.Location = new Point(177, 359);
             tb2.Name = "tb2";
-            tb2.Size = new Size(302, 31);
+            tb2.Size = new Size(269, 31);
             tb2.TabIndex = 6;
             // 
             // tb1
             // 
+            tb1.BackColor = Color.FromArgb(255, 248, 236);
+            tb1.ForeColor = Color.FromArgb(47, 24, 29);
             tb1.Font = new Font("Segoe UI", 10.8F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            tb1.Location = new Point(147, 323);
+            tb1.Location = new Point(177, 305);
             tb1.Name = "tb1";
-            tb1.Size = new Size(300, 31);
+            tb1.Size = new Size(269, 31);
             tb1.TabIndex = 5;
             // 
             // lb2
             // 
             lb2.AutoSize = true;
             lb2.BackColor = Color.Transparent;
-            lb2.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lb2.ForeColor = SystemColors.ActiveCaptionText;
-            lb2.Location = new Point(41, 371);
+            lb2.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lb2.ForeColor = Color.FromArgb(255, 247, 232);
+            lb2.Location = new Point(32, 361);
             lb2.Name = "lb2";
             lb2.Size = new Size(108, 28);
             lb2.TabIndex = 1;
-            lb2.Text = "Mật khẩu ";
+            lb2.Text = "Mật khẩu";
             // 
             // lb1
             // 
             lb1.AutoSize = true;
             lb1.BackColor = Color.Transparent;
-            lb1.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lb1.ForeColor = SystemColors.ActiveCaptionText;
-            lb1.Location = new Point(3, 323);
+            lb1.Font = new Font("Segoe UI", 10F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lb1.ForeColor = Color.FromArgb(255, 247, 232);
+            lb1.Location = new Point(32, 307);
             lb1.Name = "lb1";
             lb1.Size = new Size(146, 28);
             lb1.TabIndex = 0;
-            lb1.Text = "Tên tài khoản ";
+            lb1.Text = "Tên tài khoản";
             // 
             // frmDangNhap
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackgroundImage = (Image)resources.GetObject("$this.BackgroundImage");
-            BackgroundImageLayout = ImageLayout.Stretch;
+            DoubleBuffered = true;
             ClientSize = new Size(1053, 592);
             Controls.Add(pblDangNhap);
             FormBorderStyle = FormBorderStyle.Fixed3D;

@@ -82,7 +82,7 @@
             // 
             // pnlTop
             // 
-            pnlTop.BackColor = Color.FromArgb(118, 62, 160);
+            pnlTop.BackColor = Color.FromArgb(118, 24, 42);
             pnlTop.Controls.Add(lblTimKiem);
             pnlTop.Controls.Add(txtTimKiemSDT);
             pnlTop.Controls.Add(lblLocTrangThai);
@@ -144,11 +144,11 @@
             // 
             // btnLamMoi
             // 
-            btnLamMoi.BackColor = Color.FromArgb(243, 234, 40);
+            btnLamMoi.BackColor = Color.FromArgb(27, 74, 64);
             btnLamMoi.FlatAppearance.BorderSize = 0;
             btnLamMoi.FlatStyle = FlatStyle.Flat;
             btnLamMoi.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btnLamMoi.ForeColor = Color.Black;
+            btnLamMoi.ForeColor = Color.White;
             btnLamMoi.Location = new Point(991, 18);
             btnLamMoi.Margin = new Padding(3, 4, 3, 4);
             btnLamMoi.Name = "btnLamMoi";
@@ -160,7 +160,7 @@
             // 
             // pnlDanhSach
             // 
-            pnlDanhSach.BackColor = Color.White;
+            pnlDanhSach.BackColor = Color.FromArgb(48, 24, 32);
             pnlDanhSach.Controls.Add(dgvKhachHang);
             pnlDanhSach.Location = new Point(32, 204);
             pnlDanhSach.Margin = new Padding(3, 4, 3, 4);
@@ -175,35 +175,35 @@
             dgvKhachHang.AllowUserToAddRows = false;
             dgvKhachHang.AllowUserToDeleteRows = false;
             dgvKhachHang.AllowUserToResizeRows = false;
-            dataGridViewCellStyle1.BackColor = Color.FromArgb(247, 246, 250);
+            dataGridViewCellStyle1.BackColor = Color.FromArgb(48, 24, 32);
             dgvKhachHang.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
             dgvKhachHang.AutoGenerateColumns = false;
             dgvKhachHang.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dgvKhachHang.BackgroundColor = Color.White;
+            dgvKhachHang.BackgroundColor = Color.FromArgb(41, 20, 28);
             dgvKhachHang.BorderStyle = BorderStyle.None;
             dgvKhachHang.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             dgvKhachHang.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = Color.FromArgb(52, 86, 175);
+            dataGridViewCellStyle2.BackColor = Color.FromArgb(79, 34, 44);
             dataGridViewCellStyle2.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             dataGridViewCellStyle2.ForeColor = Color.White;
-            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(52, 86, 175);
+            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(79, 34, 44);
             dataGridViewCellStyle2.SelectionForeColor = Color.White;
             dataGridViewCellStyle2.WrapMode = DataGridViewTriState.True;
             dgvKhachHang.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle2;
             dgvKhachHang.ColumnHeadersHeight = 40;
             dgvKhachHang.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle3.BackColor = Color.White;
+            dataGridViewCellStyle3.BackColor = Color.FromArgb(41, 20, 28);
             dataGridViewCellStyle3.Font = new Font("Segoe UI", 9.5F);
-            dataGridViewCellStyle3.ForeColor = Color.FromArgb(45, 22, 68);
-            dataGridViewCellStyle3.SelectionBackColor = Color.FromArgb(118, 62, 160);
-            dataGridViewCellStyle3.SelectionForeColor = Color.FromArgb(243, 234, 40);
+            dataGridViewCellStyle3.ForeColor = Color.FromArgb(255, 247, 232);
+            dataGridViewCellStyle3.SelectionBackColor = Color.FromArgb(130, 31, 52);
+            dataGridViewCellStyle3.SelectionForeColor = Color.FromArgb(255, 247, 232);
             dataGridViewCellStyle3.WrapMode = DataGridViewTriState.False;
             dgvKhachHang.DefaultCellStyle = dataGridViewCellStyle3;
             dgvKhachHang.Dock = DockStyle.Fill;
             dgvKhachHang.EnableHeadersVisualStyles = false;
-            dgvKhachHang.GridColor = Color.FromArgb(230, 230, 238);
+            dgvKhachHang.GridColor = Color.FromArgb(130, 82, 78);
             dgvKhachHang.Location = new Point(16, 19);
             dgvKhachHang.Margin = new Padding(3, 4, 3, 4);
             dgvKhachHang.Name = "dgvKhachHang";
@@ -267,7 +267,8 @@
             // 
             // pnlChiTiet
             // 
-            pnlChiTiet.BackColor = Color.White;
+            pnlChiTiet.BackColor = Color.FromArgb(48, 24, 32);
+            pnlChiTiet.ForeColor = Color.FromArgb(229, 206, 197);
             pnlChiTiet.Controls.Add(button1);
             pnlChiTiet.Controls.Add(lblTieuDeChiTiet);
             pnlChiTiet.Controls.Add(lblMaKH);
@@ -291,10 +292,12 @@
             // 
             // button1
             // 
-            button1.BackColor = Color.FromArgb(243, 234, 40);
+            button1.BackColor = Color.FromArgb(193, 34, 57);
+            button1.FlatAppearance.BorderSize = 0;
+            button1.FlatStyle = FlatStyle.Flat;
             button1.Font = new Font("Segoe UI", 10.2F, FontStyle.Bold, GraphicsUnit.Point, 0);
             button1.Enabled = false;
-            button1.ForeColor = Color.FromArgb(45, 22, 68);
+            button1.ForeColor = Color.White;
             button1.Location = new Point(23, 379);
             button1.Name = "button1";
             button1.Size = new Size(279, 48);
@@ -307,7 +310,7 @@
             // 
             lblTieuDeChiTiet.AutoSize = true;
             lblTieuDeChiTiet.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
-            lblTieuDeChiTiet.ForeColor = Color.FromArgb(45, 22, 68);
+            lblTieuDeChiTiet.ForeColor = Color.FromArgb(255, 218, 143);
             lblTieuDeChiTiet.Location = new Point(23, 19);
             lblTieuDeChiTiet.Name = "lblTieuDeChiTiet";
             lblTieuDeChiTiet.Size = new Size(210, 28);
@@ -329,6 +332,9 @@
             txtMaKH.Location = new Point(23, 86);
             txtMaKH.Margin = new Padding(3, 4, 3, 4);
             txtMaKH.Name = "txtMaKH";
+            txtMaKH.BackColor = Color.FromArgb(36, 20, 28);
+            txtMaKH.BorderStyle = BorderStyle.FixedSingle;
+            txtMaKH.ForeColor = Color.FromArgb(255, 247, 232);
             txtMaKH.ReadOnly = true;
             txtMaKH.Size = new Size(279, 27);
             txtMaKH.TabIndex = 2;
@@ -348,6 +354,9 @@
             txtHoTen.Location = new Point(23, 143);
             txtHoTen.Margin = new Padding(3, 4, 3, 4);
             txtHoTen.Name = "txtHoTen";
+            txtHoTen.BackColor = Color.FromArgb(36, 20, 28);
+            txtHoTen.BorderStyle = BorderStyle.FixedSingle;
+            txtHoTen.ForeColor = Color.FromArgb(255, 247, 232);
             txtHoTen.ReadOnly = true;
             txtHoTen.Size = new Size(279, 27);
             txtHoTen.TabIndex = 4;
@@ -367,6 +376,9 @@
             txtSDT.Location = new Point(23, 199);
             txtSDT.Margin = new Padding(3, 4, 3, 4);
             txtSDT.Name = "txtSDT";
+            txtSDT.BackColor = Color.FromArgb(36, 20, 28);
+            txtSDT.BorderStyle = BorderStyle.FixedSingle;
+            txtSDT.ForeColor = Color.FromArgb(255, 247, 232);
             txtSDT.ReadOnly = true;
             txtSDT.Size = new Size(279, 27);
             txtSDT.TabIndex = 6;
@@ -386,6 +398,9 @@
             txtEmail.Location = new Point(23, 255);
             txtEmail.Margin = new Padding(3, 4, 3, 4);
             txtEmail.Name = "txtEmail";
+            txtEmail.BackColor = Color.FromArgb(36, 20, 28);
+            txtEmail.BorderStyle = BorderStyle.FixedSingle;
+            txtEmail.ForeColor = Color.FromArgb(255, 247, 232);
             txtEmail.ReadOnly = true;
             txtEmail.Size = new Size(279, 27);
             txtEmail.TabIndex = 8;
@@ -405,13 +420,16 @@
             txtDiemTichLuy.Location = new Point(23, 312);
             txtDiemTichLuy.Margin = new Padding(3, 4, 3, 4);
             txtDiemTichLuy.Name = "txtDiemTichLuy";
+            txtDiemTichLuy.BackColor = Color.FromArgb(36, 20, 28);
+            txtDiemTichLuy.BorderStyle = BorderStyle.FixedSingle;
+            txtDiemTichLuy.ForeColor = Color.FromArgb(255, 247, 232);
             txtDiemTichLuy.ReadOnly = true;
             txtDiemTichLuy.Size = new Size(134, 27);
             txtDiemTichLuy.TabIndex = 10;
             // 
             // pnlPhanCach
             // 
-            pnlPhanCach.BackColor = Color.FromArgb(225, 225, 233);
+            pnlPhanCach.BackColor = Color.FromArgb(130, 82, 78);
             pnlPhanCach.Location = new Point(23, 345);
             pnlPhanCach.Margin = new Padding(3, 4, 3, 4);
             pnlPhanCach.Name = "pnlPhanCach";
@@ -442,7 +460,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(45, 22, 68);
+            BackColor = Color.FromArgb(59, 29, 37);
             ClientSize = new Size(1262, 673);
             Controls.Add(pictureBox1);
             Controls.Add(pnlChiTiet);

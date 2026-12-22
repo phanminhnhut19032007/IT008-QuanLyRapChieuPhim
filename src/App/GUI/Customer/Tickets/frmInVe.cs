@@ -26,16 +26,15 @@ public sealed partial class frmInVe : CinemaForm
     {
         var image = preview.Image;
         if (image == null) return;
-        int width = Math.Max(1, Math.Min(LogicalToDeviceUnits(520),
-            viewport.Width - SystemInformation.VerticalScrollBarWidth - 20));
-        int height = (int)((double)image.Height * width / image.Width);
-        int available = viewport.Height - 16;
-        if (height > available && available >= height * .78)
-        {
-            width = width * available / height;
-            height = available;
-        }
-        preview.Bounds = new Rectangle((viewport.ClientSize.Width - width) / 2,
+        // Fit the original PNG without resampling the saved ticket. Long receipts can scroll.
+        int available = Math.Max(1, viewport.Height - 16);
+        int widthLimit = Math.Max(1, viewport.Width - SystemInformation.VerticalScrollBarWidth - 20);
+        int fitWidth = (int)((double)available * image.Width / image.Height);
+        int width = Math.Min(widthLimit, Math.Clamp(fitWidth, LogicalToDeviceUnits(360), image.Width));
+        int height = Math.Max(1, (int)((double)image.Height * width / image.Width));
+        if (height <= available) viewport.AutoScrollPosition = Point.Empty;
+        int scrollbar = height > available ? SystemInformation.VerticalScrollBarWidth : 0;
+        preview.Bounds = new Rectangle((viewport.Width - scrollbar - width) / 2,
             Math.Max(8, (viewport.Height - height) / 2) + viewport.AutoScrollPosition.Y, width, height);
     }
 

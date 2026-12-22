@@ -1,6 +1,7 @@
+#nullable enable annotations
+using Cinema.GUI.Forms.SqlServer;
 using Cinema.FuntionHelper;
 using Cinema.Model;
-using QuanLyRapChieuPhim.BUS;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -14,7 +15,6 @@ namespace Cinema.Controls
     {
         public Movie movie { get; }
         private readonly bool _isUpcoming;
-        private readonly ShowtimeBUS _showtimeDal = new ShowtimeBUS();
 
         private FlowLayoutPanel? _pnlSchedule;
         private Button? _selectedTimeBtn;
@@ -23,7 +23,7 @@ namespace Cinema.Controls
         public event EventHandler<Showtime>? ShowtimeSelected;
         public event Action<Movie, bool>? DetailRequested;
 
-        public MovieCard(Movie m, bool isUpcoming = false)
+        internal MovieCard(Movie m, bool isUpcoming, IReadOnlyList<Showtime> showtimes)
         {
             _isUpcoming = isUpcoming;
             movie = m;
@@ -34,34 +34,17 @@ namespace Cinema.Controls
             PictureBox picPoster = new PictureBox
             {
                 Bounds = new Rectangle(0, 0, 240, 350),
-                SizeMode = PictureBoxSizeMode.StretchImage,
+                SizeMode = PictureBoxSizeMode.Zoom,
                 Cursor = Cursors.Hand,
                 BackColor = Color.Transparent
             };
 
-            string imgPath = ImageHelper.ResPath(movie.pathposterfile);
-            if (!string.IsNullOrEmpty(movie.pathposterfile) && File.Exists(imgPath))
-            {
-                try
-                {
-                    byte[] imgBytes = File.ReadAllBytes(imgPath);
-                    using var ms = new MemoryStream(imgBytes);
-                    using var rawImg = Image.FromStream(ms);
-                    picPoster.Image = new Bitmap(rawImg, new Size(240, 350));
-                }
-                catch
-                {
-                    MessageBox.Show($"File ảnh bị lỗi định dạng (WebP/AVIF): {movie.pathposterfile}");
-                }
-            }
-
-            int X = 252;
-            int Width = 276;
+            picPoster.Image = ImageHelper.LoadPoster(movie.pathposterfile, 720);
+            picPoster.Disposed += (_, _) => picPoster.Image?.Dispose();
 
             Label lblTitle = new Label
             {
                 Text = movie.title,
-                Bounds = new Rectangle(X, 0, Width, 34),
                 ForeColor = Color.White,
                 Font = new Font("Times New Roman", 15f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -72,7 +55,6 @@ namespace Cinema.Controls
             Label lblGenre = new Label
             {
                 Text = $"🏷️  {movie.genre}",
-                Bounds = new Rectangle(X, 38, Width - 30, 24),
                 ForeColor = Color.White,
                 Font = new Font("Times New Roman", 10f),
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -83,7 +65,6 @@ namespace Cinema.Controls
             var lblMeta = new Label
             {
                 Text = $"🕒  {movie.duration}'   🌐  {movie.nation}   💬  Phụ Đề",
-                Bounds = new Rectangle(X, 64, Width, 24),
                 ForeColor = Color.White,
                 Font = new Font("Times New Roman", 10f, FontStyle.Regular),
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -93,7 +74,6 @@ namespace Cinema.Controls
             Label lblAgeDesc = new Label
             {
                 Text = $"👤  {GetAgeDescription(movie.age)}",
-                Bounds = new Rectangle(X, 90, Width, 38),
                 ForeColor = Color.White,
                 Font = new Font("Times New Roman", 9f, FontStyle.Regular),
                 TextAlign = ContentAlignment.TopLeft
@@ -105,13 +85,13 @@ namespace Cinema.Controls
             Controls.Add(lblMeta);
             Controls.Add(lblAgeDesc);
 
+            Label? lblRelease = null;
             if (!isUpcoming)
             {
                 // Khung chứa lịch chiếu có thanh cuộn dọc (cao 205px để chứa thoải mái nhiều ngày & giờ)
                 _pnlSchedule = new FlowLayoutPanel
                 {
-                    Bounds = new Rectangle(X, 138, Width, 205),
-                    BackColor = Color.FromArgb(22, 28, 52),
+                    BackColor = CinemaTheme.PanelDark,
                     FlowDirection = FlowDirection.TopDown,
                     WrapContents = false,
                     AutoScroll = true,
@@ -123,7 +103,7 @@ namespace Cinema.Controls
                 _pnlSchedule.MouseEnter += (s, e) => _pnlSchedule.Focus();
 
                 Controls.Add(_pnlSchedule);
-                LoadSchedules();
+                _pnlSchedule.SizeChanged += (_, _) => FitTimes();
             }
             else
             {
@@ -131,48 +111,81 @@ namespace Cinema.Controls
                     ? $"Dự kiến khởi chiếu {movie.releasedate.Value:dd/MM/yyyy}"
                     : "Sắp khởi chiếu tại rạp";
 
-                var lblRelease = new Label
+                lblRelease = new Label
                 {
                     Text = $"📅  {release}",
-                    Bounds = new Rectangle(X, 145, Width, 28),
-                    ForeColor = Color.FromArgb(243, 234, 40),
+                    ForeColor = CinemaTheme.Accent,
                     Font = new Font("Segoe UI", 10f, FontStyle.Bold)
                 };
                 Controls.Add(lblRelease);
             }
 
+            int previousWidth = 0;
+            void FitContent()
+            {
+                if (previousWidth == ClientSize.Width) return;
+                previousWidth = ClientSize.Width;
+                int gap = LogicalToDeviceUnits(12);
+                int poster = Math.Min(ClientSize.Width * 42 / 100, LogicalToDeviceUnits(270));
+                int left = poster + gap;
+                int space = Math.Max(1, ClientSize.Width - left);
+                int titleHeight = Math.Max(34, lblTitle.Font.Height + 6);
+                int line = Math.Max(25, lblGenre.Font.Height + 4);
+                lblTitle.SetBounds(left, 0, space, titleHeight);
+                lblGenre.SetBounds(left, lblTitle.Bottom + 3, space, line);
+                lblMeta.SetBounds(left, lblGenre.Bottom, space, line);
+                lblAgeDesc.SetBounds(left, lblMeta.Bottom, space, lblAgeDesc.Font.Height * 2 + 4);
+                int top = lblAgeDesc.Bottom + 6;
+                Height = Math.Max(top + LogicalToDeviceUnits(138), poster * 35 / 24);
+                picPoster.SetBounds(0, 0, poster, Height);
+                _pnlSchedule?.SetBounds(left, top, space, Height - top);
+                lblRelease?.SetBounds(left, top, space, line * 2);
+            }
+
+            Resize += (_, _) => FitContent();
+            FitContent();
+            if (!isUpcoming) LoadSchedules(showtimes);
             picPoster.Click += picPoster_Click;
             lblTitle.Click += picPoster_Click;
         }
 
+        // Reflow existing time buttons without querying SQL again or losing the selected time.
+        private void FitTimes()
+        {
+            if (_pnlSchedule == null) return;
+            int innerWidth = Math.Max(1, _pnlSchedule.Width - _pnlSchedule.Padding.Horizontal
+                - SystemInformation.VerticalScrollBarWidth - 2);
+            _pnlSchedule.SuspendLayout();
+            try
+            {
+                foreach (Control row in _pnlSchedule.Controls)
+                {
+                    int width = Math.Max(1, innerWidth - row.Margin.Horizontal);
+                    if (row is FlowLayoutPanel times)
+                        times.Size = new Size(width, times.GetPreferredSize(new Size(width, 0)).Height);
+                    else if (row is Label)
+                        row.MaximumSize = new Size(width, 0);
+                    else
+                        row.Width = width;
+                }
+            }
+            finally
+            {
+                _pnlSchedule.ResumeLayout(true);
+                _pnlSchedule.PerformLayout();
+            }
+        }
+
         /// <summary>
-        /// Tải toàn bộ lịch chiếu của phim từ SQL Server, nhóm theo từng ngày và từng phòng chiếu
+        /// Hiển thị các suất đã tải theo ngày và phòng chiếu.
         /// </summary>
-        public void LoadSchedules()
+        internal void LoadSchedules(IReadOnlyList<Showtime> showtimes)
         {
             if (_pnlSchedule == null) return;
 
             _pnlSchedule.SuspendLayout();
-            _pnlSchedule.Controls.Clear();
+            while (_pnlSchedule.Controls.Count > 0) _pnlSchedule.Controls[0].Dispose();
             _selectedTimeBtn = null;
-
-            List<Showtime> showtimes;
-            try
-            {
-                showtimes = _showtimeDal.GetShowtimesByMovie(movie.id);
-            }
-            catch (Exception ex)
-            {
-                _pnlSchedule.Controls.Add(new Label
-                {
-                    Text = $"Lỗi tải suất chiếu: {ex.Message}",
-                    ForeColor = Color.OrangeRed,
-                    Font = new Font("Segoe UI", 8.5f),
-                    AutoSize = true
-                });
-                _pnlSchedule.ResumeLayout();
-                return;
-            }
 
             if (showtimes.Count == 0)
             {
@@ -184,15 +197,14 @@ namespace Cinema.Controls
                     AutoSize = true,
                     Margin = new Padding(2, 8, 2, 4)
                 });
+                FitTimes();
                 _pnlSchedule.ResumeLayout();
                 return;
             }
 
-            Color yellowColor = Color.FromArgb(243, 234, 40);
-            Color grayBorder = Color.FromArgb(120, 130, 160);
+            Color accentColor = CinemaTheme.Accent;
+            Color grayBorder = CinemaTheme.Border;
 
-            // Trừ 38px (20px Padding trái/phải + 18px thanh cuộn dọc) để không bị tràn thanh cuộn ngang
-            int innerWidth = _pnlSchedule.Width - 38;
             bool isFirstButton = true;
 
             // Nhóm theo từng NGÀY CHIẾU
@@ -201,7 +213,7 @@ namespace Cinema.Controls
                 var lblDate = new Label
                 {
                     Text = $"{GetVietnameseDayOfWeek(dateGroup.Key.DayOfWeek)}, {dateGroup.Key:dd/MM/yyyy}",
-                    ForeColor = yellowColor,
+                    ForeColor = accentColor,
                     Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                     AutoSize = true,
                     Margin = new Padding(0, 4, 0, 2)
@@ -224,9 +236,6 @@ namespace Cinema.Controls
                     // Khung ngang chứa các nút giờ chiếu, tự động xuống hàng nếu nhiều suất
                     var flowTimes = new FlowLayoutPanel
                     {
-                        Width = innerWidth,
-                        AutoSize = true,
-                        AutoSizeMode = AutoSizeMode.GrowAndShrink,
                         FlowDirection = FlowDirection.LeftToRight,
                         WrapContents = true,
                         BackColor = Color.Transparent,
@@ -238,7 +247,7 @@ namespace Cinema.Controls
                         Button btnTime = new Button
                         {
                             Text = st.GioBatDau.ToString(@"hh\:mm"),
-                            Size = new Size(65, 28),
+                            Size = LogicalToDeviceUnits(new Size(65, 28)),
                             Margin = new Padding(5, 0, 5, 5),
                             FlatStyle = FlatStyle.Flat,
                             BackColor = Color.Transparent,
@@ -250,8 +259,8 @@ namespace Cinema.Controls
 
                         if (isFirstButton)
                         {
-                            btnTime.ForeColor = yellowColor;
-                            btnTime.FlatAppearance.BorderColor = yellowColor;
+                            btnTime.ForeColor = accentColor;
+                            btnTime.FlatAppearance.BorderColor = accentColor;
                             _selectedTimeBtn = btnTime;
                             isFirstButton = false;
                         }
@@ -269,8 +278,8 @@ namespace Cinema.Controls
                                 _selectedTimeBtn.FlatAppearance.BorderColor = grayBorder;
                             }
 
-                            btnTime.ForeColor = yellowColor;
-                            btnTime.FlatAppearance.BorderColor = yellowColor;
+                            btnTime.ForeColor = accentColor;
+                            btnTime.FlatAppearance.BorderColor = accentColor;
                             _selectedTimeBtn = btnTime;
 
                             ShowtimeSelected?.Invoke(this, st);
@@ -285,13 +294,13 @@ namespace Cinema.Controls
                 // Đường kẻ ngăn cách mờ giữa các ngày chiếu
                 _pnlSchedule.Controls.Add(new Panel
                 {
-                    Width = innerWidth,
                     Height = 1,
-                    BackColor = Color.FromArgb(55, 65, 100),
+                    BackColor = CinemaTheme.Raised,
                     Margin = new Padding(0, 2, 0, 6)
                 });
             }
 
+            FitTimes();
             _pnlSchedule.ResumeLayout();
         }
 

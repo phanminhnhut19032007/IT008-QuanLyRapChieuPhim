@@ -75,14 +75,14 @@ partial class frmDichVu
         tlpChinh.Margin = new Padding(0);
         tlpChinh.ColumnCount = 1;
         tlpChinh.RowCount = 2;
-        tlpChinh.BackColor = Color.FromArgb(17, 23, 42);
+        tlpChinh.BackColor = Color.FromArgb(28, 16, 22);
         tlpChinh.Padding = new Padding(14, 0, 14, 14);
         tlpChinh.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         tlpChinh.RowStyles.Add(new RowStyle(SizeType.Absolute, 62F));
         tlpChinh.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         header.Name = "header";
-        header.BackColor = Color.FromArgb(44, 34, 85);
+        header.BackColor = Color.FromArgb(118, 24, 42);
         header.Dock = DockStyle.Fill;
         header.Margin = new Padding(0);
         header.ColumnCount = 2;
@@ -98,7 +98,7 @@ partial class frmDichVu
         lblTitle.UseMnemonic = false;
         lblTitle.TextAlign = ContentAlignment.MiddleLeft;
         lblTitle.AutoEllipsis = true;
-        lblTitle.ForeColor = Color.FromArgb(243, 234, 40);
+        lblTitle.ForeColor = Color.FromArgb(255, 247, 232);
         lblTitle.Font = new Font("Segoe UI", 15F, FontStyle.Bold);
         header.Controls.Add(lblTitle, 0, 0);
 
@@ -107,11 +107,11 @@ partial class frmDichVu
         btnBack.Text = "Quay lại";
         btnBack.FlatStyle = FlatStyle.Flat;
         btnBack.FlatAppearance.BorderSize = 1;
-        btnBack.FlatAppearance.BorderColor = Color.FromArgb(243, 234, 40);
+        btnBack.FlatAppearance.BorderColor = Color.FromArgb(157, 107, 92);
         btnBack.Cursor = Cursors.Hand;
         btnBack.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnBack.BackColor = Color.FromArgb(17, 23, 42);
-        btnBack.ForeColor = Color.FromArgb(243, 234, 40);
+        btnBack.BackColor = Color.FromArgb(28, 16, 22);
+        btnBack.ForeColor = Color.FromArgb(255, 247, 232);
         btnBack.UseVisualStyleBackColor = false;
         header.Controls.Add(btnBack, 1, 0);
         btnBack.Margin = new Padding(3, 13, 3, 13);
@@ -131,7 +131,7 @@ partial class frmDichVu
         catalog.Margin = new Padding(0);
         catalog.ColumnCount = 1;
         catalog.RowCount = 5;
-        catalog.BackColor = Color.FromArgb(28, 34, 62);
+        catalog.BackColor = Color.FromArgb(48, 24, 32);
         catalog.Padding = new Padding(12, 0, 12, 0);
         catalog.Margin = new Padding(0, 0, 10, 0);
         body.Controls.Add(catalog, 0, 0);
@@ -148,7 +148,7 @@ partial class frmDichVu
         lblDanhMucDichVu.UseMnemonic = false;
         lblDanhMucDichVu.TextAlign = ContentAlignment.MiddleLeft;
         lblDanhMucDichVu.AutoEllipsis = true;
-        lblDanhMucDichVu.ForeColor = Color.FromArgb(243, 234, 40);
+        lblDanhMucDichVu.ForeColor = Color.FromArgb(255, 247, 232);
         lblDanhMucDichVu.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
         catalog.Controls.Add(lblDanhMucDichVu, 0, 0);
 
@@ -177,7 +177,7 @@ partial class frmDichVu
         btnTim.FlatAppearance.BorderSize = 0;
         btnTim.Cursor = Cursors.Hand;
         btnTim.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnTim.BackColor = Color.FromArgb(37, 99, 235);
+        btnTim.BackColor = Color.FromArgb(21, 105, 82);
         btnTim.ForeColor = Color.White;
         btnTim.UseVisualStyleBackColor = false;
         search.Controls.Add(btnTim, 1, 0);
@@ -245,22 +245,24 @@ partial class frmDichVu
         dgvDichVu.AutoGenerateColumns = false;
         dgvDichVu.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         dgvDichVu.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        dgvDichVu.BackgroundColor = Color.FromArgb(17, 23, 42);
+        dgvDichVu.BackgroundColor = Color.FromArgb(28, 16, 22);
         dgvDichVu.BorderStyle = BorderStyle.None;
         dgvDichVu.EnableHeadersVisualStyles = false;
-        dgvDichVu.GridColor = Color.FromArgb(50, 60, 83);
+        dgvDichVu.GridColor = Color.FromArgb(130, 82, 78);
         dgvDichVu.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         dgvDichVu.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
-        dgvDichVu.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(44, 34, 85);
-        dgvDichVu.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(243, 234, 40);
+        dgvDichVu.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(79, 34, 44);
+        dgvDichVu.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(255, 247, 232);
+        dgvDichVu.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(79, 34, 44);
+        dgvDichVu.ColumnHeadersDefaultCellStyle.SelectionForeColor = Color.FromArgb(255, 247, 232);
         dgvDichVu.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
         dgvDichVu.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
         dgvDichVu.ColumnHeadersDefaultCellStyle.Padding = new Padding(2, 8, 2, 8);
-        dgvDichVu.DefaultCellStyle.BackColor = Color.FromArgb(22, 29, 52);
+        dgvDichVu.DefaultCellStyle.BackColor = Color.FromArgb(41, 20, 28);
         dgvDichVu.DefaultCellStyle.ForeColor = Color.White;
-        dgvDichVu.DefaultCellStyle.SelectionBackColor = Color.FromArgb(243, 112, 33);
+        dgvDichVu.DefaultCellStyle.SelectionBackColor = Color.FromArgb(130, 31, 52);
         dgvDichVu.DefaultCellStyle.SelectionForeColor = Color.White;
-        dgvDichVu.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(30, 38, 66);
+        dgvDichVu.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(48, 24, 32);
         dgvDichVu.RowTemplate.Height = 68;
         catalog.Controls.Add(dgvDichVu, 0, 3);
 
@@ -318,7 +320,7 @@ partial class frmDichVu
         lblCount.UseMnemonic = false;
         lblCount.TextAlign = ContentAlignment.MiddleLeft;
         lblCount.AutoEllipsis = true;
-        lblCount.ForeColor = Color.FromArgb(198, 210, 233);
+        lblCount.ForeColor = Color.FromArgb(229, 206, 197);
         lblCount.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
         catalog.Controls.Add(lblCount, 0, 4);
 
@@ -327,7 +329,7 @@ partial class frmDichVu
         editor.Margin = new Padding(0);
         editor.ColumnCount = 1;
         editor.RowCount = 3;
-        editor.BackColor = Color.FromArgb(28, 34, 62);
+        editor.BackColor = Color.FromArgb(48, 24, 32);
         editor.Padding = new Padding(12, 0, 12, 8);
         body.Controls.Add(editor, 1, 0);
         editor.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
@@ -341,7 +343,7 @@ partial class frmDichVu
         lblTieuDeThongTin.UseMnemonic = false;
         lblTieuDeThongTin.TextAlign = ContentAlignment.MiddleLeft;
         lblTieuDeThongTin.AutoEllipsis = true;
-        lblTieuDeThongTin.ForeColor = Color.FromArgb(243, 234, 40);
+        lblTieuDeThongTin.ForeColor = Color.FromArgb(255, 247, 232);
         lblTieuDeThongTin.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
         editor.Controls.Add(lblTieuDeThongTin, 0, 0);
 
@@ -372,7 +374,7 @@ partial class frmDichVu
 
         picAnhDichVu.Name = "picAnhDichVu";
         picAnhDichVu.Dock = DockStyle.Fill;
-        picAnhDichVu.BackColor = Color.FromArgb(17, 23, 42);
+        picAnhDichVu.BackColor = Color.FromArgb(28, 16, 22);
         picAnhDichVu.SizeMode = PictureBoxSizeMode.Zoom;
         picAnhDichVu.Padding = new Padding(6);
         picAnhDichVu.AccessibleName = "Ảnh dịch vụ";
@@ -398,8 +400,8 @@ partial class frmDichVu
         btnChonAnh.FlatAppearance.BorderSize = 0;
         btnChonAnh.Cursor = Cursors.Hand;
         btnChonAnh.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnChonAnh.BackColor = Color.FromArgb(44, 34, 85);
-        btnChonAnh.ForeColor = Color.FromArgb(243, 234, 40);
+        btnChonAnh.BackColor = Color.FromArgb(27, 74, 64);
+        btnChonAnh.ForeColor = Color.FromArgb(255, 247, 232);
         btnChonAnh.UseVisualStyleBackColor = false;
         imageActions.Controls.Add(btnChonAnh, 0, 0);
 
@@ -410,7 +412,7 @@ partial class frmDichVu
         btnXoaAnh.FlatAppearance.BorderSize = 0;
         btnXoaAnh.Cursor = Cursors.Hand;
         btnXoaAnh.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnXoaAnh.BackColor = Color.FromArgb(220, 38, 38);
+        btnXoaAnh.BackColor = Color.FromArgb(117, 42, 59);
         btnXoaAnh.ForeColor = Color.White;
         btnXoaAnh.UseVisualStyleBackColor = false;
         imageActions.Controls.Add(btnXoaAnh, 1, 0);
@@ -422,8 +424,8 @@ partial class frmDichVu
         btnAnhMacDinh.FlatAppearance.BorderSize = 0;
         btnAnhMacDinh.Cursor = Cursors.Hand;
         btnAnhMacDinh.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnAnhMacDinh.BackColor = Color.FromArgb(44, 34, 85);
-        btnAnhMacDinh.ForeColor = Color.FromArgb(243, 234, 40);
+        btnAnhMacDinh.BackColor = Color.FromArgb(27, 74, 64);
+        btnAnhMacDinh.ForeColor = Color.FromArgb(255, 247, 232);
         btnAnhMacDinh.UseVisualStyleBackColor = false;
         imageActions.Controls.Add(btnAnhMacDinh, 2, 0);
 
@@ -489,7 +491,7 @@ partial class frmDichVu
 
         txtMa.Name = "txtMa";
         txtMa.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        txtMa.BackColor = Color.FromArgb(230, 234, 242);
+        txtMa.BackColor = Color.FromArgb(239, 228, 217);
         txtMa.ReadOnly = true;
         txtMa.TabStop = false;
         txtMa.AccessibleName = "Mã dịch vụ";
@@ -578,7 +580,7 @@ partial class frmDichVu
         btnThemDichVu.FlatAppearance.BorderSize = 0;
         btnThemDichVu.Cursor = Cursors.Hand;
         btnThemDichVu.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnThemDichVu.BackColor = Color.FromArgb(243, 112, 33);
+        btnThemDichVu.BackColor = Color.FromArgb(193, 34, 57);
         btnThemDichVu.ForeColor = Color.White;
         btnThemDichVu.UseVisualStyleBackColor = false;
         actions.Controls.Add(btnThemDichVu, 0, 0);
@@ -590,7 +592,7 @@ partial class frmDichVu
         btnCapNhatDichVu.FlatAppearance.BorderSize = 0;
         btnCapNhatDichVu.Cursor = Cursors.Hand;
         btnCapNhatDichVu.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnCapNhatDichVu.BackColor = Color.FromArgb(37, 99, 235);
+        btnCapNhatDichVu.BackColor = Color.FromArgb(21, 105, 82);
         btnCapNhatDichVu.ForeColor = Color.White;
         btnCapNhatDichVu.UseVisualStyleBackColor = false;
         actions.Controls.Add(btnCapNhatDichVu, 1, 0);
@@ -602,7 +604,7 @@ partial class frmDichVu
         btnXoaDichVu.FlatAppearance.BorderSize = 0;
         btnXoaDichVu.Cursor = Cursors.Hand;
         btnXoaDichVu.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnXoaDichVu.BackColor = Color.FromArgb(220, 38, 38);
+        btnXoaDichVu.BackColor = Color.FromArgb(117, 42, 59);
         btnXoaDichVu.ForeColor = Color.White;
         btnXoaDichVu.UseVisualStyleBackColor = false;
         actions.Controls.Add(btnXoaDichVu, 2, 0);
@@ -614,8 +616,8 @@ partial class frmDichVu
         btnLamMoiDichVu.FlatAppearance.BorderSize = 0;
         btnLamMoiDichVu.Cursor = Cursors.Hand;
         btnLamMoiDichVu.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        btnLamMoiDichVu.BackColor = Color.FromArgb(44, 34, 85);
-        btnLamMoiDichVu.ForeColor = Color.FromArgb(243, 234, 40);
+        btnLamMoiDichVu.BackColor = Color.FromArgb(27, 74, 64);
+        btnLamMoiDichVu.ForeColor = Color.FromArgb(255, 247, 232);
         btnLamMoiDichVu.UseVisualStyleBackColor = false;
         actions.Controls.Add(btnLamMoiDichVu, 3, 0);
         AutoScaleDimensions = new SizeF(96F, 96F);

@@ -7,11 +7,11 @@ namespace Cinema
 {
     internal sealed class FormManagerSchedule : CinemaForm
     {
-        private static readonly Color BgDark = Color.FromArgb(17, 23, 42);
-        private static readonly Color CardBg = Color.FromArgb(28, 34, 62);
-        private static readonly Color PurpleBg = Color.FromArgb(44, 34, 85);
-        private static readonly Color AccentYellow = Color.FromArgb(243, 234, 40);
-        private static readonly Color AccentOrange = Color.FromArgb(243, 112, 33);
+        private static readonly Color BgDark = CinemaTheme.Background;
+        private static readonly Color CardBg = CinemaTheme.Surface;
+        private static readonly Color HeaderBg = CinemaTheme.Header;
+        private static readonly Color HeaderText = CinemaTheme.Text;
+        private static readonly Color ActionColor = CinemaTheme.Primary;
 
         private readonly LichChieuBUS _showtimes;
         private List<CinemaShowtimeDTO> _rows = [];
@@ -90,13 +90,13 @@ namespace Cinema
             {
                 Dock = DockStyle.Top,
                 Height = 58,
-                BackColor = PurpleBg
+                BackColor = HeaderBg
             };
 
             var lblTitle = new Label
             {
                 Text = "🕒  QUẢN LÝ LỊCH CHIẾU (SUẤT CHIẾU)",
-                ForeColor = AccentYellow,
+                ForeColor = HeaderText,
                 Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
                 AutoSize = false,
                 Bounds = new Rectangle(24, 12, 650, 34),
@@ -110,11 +110,11 @@ namespace Cinema
                 Location = new Point(1000, 11),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BgDark,
-                ForeColor = AccentYellow,
+                ForeColor = HeaderText,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnClose.FlatAppearance.BorderColor = AccentYellow;
+            btnClose.FlatAppearance.BorderColor = CinemaTheme.Muted;
             btnClose.FlatAppearance.BorderSize = 1;
             btnClose.Click += (s, e) => ReturnToMenu();
 
@@ -182,7 +182,7 @@ namespace Cinema
             _dtpStart.Format = DateTimePickerFormat.Custom;
             _dtpStart.CustomFormat = "HH:mm";
             _dtpStart.ShowUpDown = true;
-            _dtpStart.Value = DateTime.Today.AddHours(18);
+            _dtpStart.Value = CinemaClock.Today.AddHours(18);
             _dtpStart.ValueChanged += (s, e) => AutoCalculateEndTime();
             pnlForm.Controls.Add(_dtpStart);
 
@@ -194,7 +194,7 @@ namespace Cinema
             {
                 Text = "Giờ kết thúc theo thời lượng phim. Dành 15 phút dọn phòng sau suất.",
                 Bounds = new Rectangle(440, 150, 455, 44),
-                ForeColor = Color.FromArgb(180, 190, 210),
+                ForeColor = CinemaTheme.Muted,
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Italic)
             };
             pnlForm.Controls.Add(lblHint);
@@ -203,16 +203,16 @@ namespace Cinema
             {
                 Text = "Chọn một suất sắp chiếu chưa bán vé để cập nhật hoặc hủy. Bấm Làm mới form để thêm suất.",
                 Bounds = new Rectangle(20, 205, 880, 22),
-                ForeColor = Color.FromArgb(180, 190, 210),
+                ForeColor = CinemaTheme.Muted,
                 Font = new Font("Segoe UI", 9f, FontStyle.Italic)
             };
             pnlForm.Controls.Add(lblNote);
 
             // --- CỘT 3: Nhóm 4 nút CRUD ---
-            ConfigureActionButton(pnlForm, _btnAdd, "➕  Thêm suất chiếu", AccentOrange, Color.White, new Rectangle(1000, 16, 220, 44));
-            ConfigureActionButton(pnlForm, _btnUpdate, "✏️  Cập nhật suất", Color.FromArgb(37, 99, 235), Color.White, new Rectangle(1000, 70, 220, 44));
-            ConfigureActionButton(pnlForm, _btnDelete, "🗑️  Hủy suất chiếu", Color.FromArgb(220, 38, 38), Color.White, new Rectangle(1000, 124, 220, 44));
-            ConfigureActionButton(pnlForm, _btnClear, "🔄  Làm mới form", PurpleBg, AccentYellow, new Rectangle(1000, 178, 220, 44));
+            ConfigureActionButton(pnlForm, _btnAdd, "➕  Thêm suất chiếu", ActionColor, Color.White, new Rectangle(1000, 16, 220, 44));
+            ConfigureActionButton(pnlForm, _btnUpdate, "✏️  Cập nhật suất", Color.FromArgb(21, 105, 82), Color.White, new Rectangle(1000, 70, 220, 44));
+            ConfigureActionButton(pnlForm, _btnDelete, "🗑️  Hủy suất chiếu", Color.FromArgb(117, 42, 59), Color.White, new Rectangle(1000, 124, 220, 44));
+            ConfigureActionButton(pnlForm, _btnClear, "🔄  Làm mới form", CinemaTheme.Raised, HeaderText, new Rectangle(1000, 178, 220, 44));
 
             _btnUpdate.Enabled = _btnDelete.Enabled = _btnAdd.Enabled = false;
             _btnAdd.Click += async (_, _) => await SaveShowtime();
@@ -307,17 +307,20 @@ namespace Cinema
             _dgvShowtimes.RowTemplate.Height = 34;
 
             _dgvShowtimes.EnableHeadersVisualStyles = false;
-            _dgvShowtimes.ColumnHeadersDefaultCellStyle.BackColor = PurpleBg;
-            _dgvShowtimes.ColumnHeadersDefaultCellStyle.ForeColor = AccentYellow;
+            _dgvShowtimes.ColumnHeadersDefaultCellStyle.BackColor = CinemaTheme.TableHeader;
+            _dgvShowtimes.ColumnHeadersDefaultCellStyle.ForeColor = HeaderText;
+            _dgvShowtimes.ColumnHeadersDefaultCellStyle.SelectionBackColor = CinemaTheme.TableHeader;
+            _dgvShowtimes.ColumnHeadersDefaultCellStyle.SelectionForeColor = HeaderText;
+            _dgvShowtimes.GridColor = CinemaTheme.Border;
             _dgvShowtimes.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             _dgvShowtimes.ColumnHeadersHeight = 38;
 
-            _dgvShowtimes.DefaultCellStyle.BackColor = Color.FromArgb(22, 29, 52);
+            _dgvShowtimes.DefaultCellStyle.BackColor = CinemaTheme.PanelDark;
             _dgvShowtimes.DefaultCellStyle.ForeColor = Color.White;
             _dgvShowtimes.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
-            _dgvShowtimes.DefaultCellStyle.SelectionBackColor = AccentOrange;
+            _dgvShowtimes.DefaultCellStyle.SelectionBackColor = CinemaTheme.Selection;
             _dgvShowtimes.DefaultCellStyle.SelectionForeColor = Color.White;
-            _dgvShowtimes.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(30, 38, 66);
+            _dgvShowtimes.AlternatingRowsDefaultCellStyle.BackColor = CinemaTheme.Surface;
 
             _dgvShowtimes.AutoGenerateColumns = false;
             _dgvShowtimes.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;

@@ -31,11 +31,13 @@ public sealed class DichVuDAL(SqlCinemaDatabase database)
         }, new SqlParameter("@ChiDangBan", SqlDbType.Bit) { Value = onlyActive });
     }
 
-    public int Delete(int id)
+    public (int Id, string PreviousImage) Delete(int id)
     {
         try
         {
-            return database.Execute("DELETE FROM dbo.DichVu WHERE MaDichVu = @Id;", Int("@Id", id));
+            return database.Read("""
+                DELETE FROM dbo.DichVu OUTPUT deleted.MaDichVu, deleted.HinhAnh WHERE MaDichVu = @Id;
+                """, r => (r.GetInt32(0), r[1] as string), Int("@Id", id)).SingleOrDefault();
         }
         catch (SqlException error) when (error.Number == 547)
         {
@@ -44,7 +46,7 @@ public sealed class DichVuDAL(SqlCinemaDatabase database)
         }
     }
 
-    public int Save(CinemaServiceDTO service)
+    public (int Id, string PreviousImage) Save(CinemaServiceDTO service)
     {
         var columns = SupportsDetails ? ", LoaiDichVu, MoTa" : "";
         var values = SupportsDetails ? ", @Loai, @MoTa" : "";
@@ -52,14 +54,14 @@ public sealed class DichVuDAL(SqlCinemaDatabase database)
         return database.Read(service.Id == 0 ? $"""
             INSERT INTO dbo.DichVu (TenDichVu, DonGia, HinhAnh, TrangThai{columns})
             VALUES (@Ten, @Gia, @Anh, @TrangThai{values});
-            SELECT CONVERT(int, SCOPE_IDENTITY());
+            SELECT CONVERT(int, SCOPE_IDENTITY()), NULL;
             """ : $"""
             UPDATE dbo.DichVu SET TenDichVu = @Ten, DonGia = @Gia, HinhAnh = @Anh, TrangThai = @TrangThai{changes}
+            OUTPUT inserted.MaDichVu, deleted.HinhAnh
             WHERE MaDichVu = @MaDichVu;
-            SELECT CASE WHEN @@ROWCOUNT = 1 THEN @MaDichVu ELSE 0 END;
-            """, r => r.GetInt32(0), Int("@MaDichVu", service.Id), Text("@Ten", 100, service.Name),
+            """, r => (r.GetInt32(0), r[1] as string), Int("@MaDichVu", service.Id), Text("@Ten", 100, service.Name),
             Money("@Gia", service.Price), Text("@Anh", 500, service.ImagePath),
             Text("@Loai", 30, service.Category), Text("@MoTa", 500, service.Description),
-            new SqlParameter("@TrangThai", SqlDbType.Bit) { Value = service.Active }).Single();
+            new SqlParameter("@TrangThai", SqlDbType.Bit) { Value = service.Active }).SingleOrDefault();
     }
 }

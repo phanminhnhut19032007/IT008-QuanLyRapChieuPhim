@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Data;
 using System.Net.Mail;
 using System.Text.RegularExpressions;
+using Cinema.BUS.Imaging;
 using QuanLyRapChieuPhim.DAL;
 using QuanLyRapChieuPhim.DTO;
 
+#nullable enable annotations
 namespace QuanLyRapChieuPhim.BUS
 {
     public class KhachHangBUS
@@ -22,6 +24,7 @@ namespace QuanLyRapChieuPhim.BUS
                 return null;
 
             DataRow row = dataTable.Rows[0];
+            string? duongDan = row["DuongDanAnhDaiDien"] as string;
             return new KhachHangDTO
             {
                 MaKH = Convert.ToInt32(row["MaKH"]),
@@ -30,6 +33,13 @@ namespace QuanLyRapChieuPhim.BUS
                 SoDienThoai = Convert.ToString(row["SoDienThoai"]) ?? string.Empty,
                 Email = Convert.ToString(row["Email"]) ?? string.Empty,
                 DiemTichLuy = Convert.ToInt32(row["DiemTichLuy"]),
+                DuongDanAnhDaiDien = duongDan,
+                AnhDaiDien = duongDan == null ? row["AnhDaiDien"] as byte[] : ImageStorage.ReadAvatar(duongDan),
+                DiemChoThuHoi = Convert.ToInt32(row["DiemChoThuHoi"]),
+                DiemDaDung = Convert.ToInt64(row["DiemDaDung"]),
+                TongChiTieu = Convert.ToDecimal(row["TongChiTieu"]),
+                SoDon = Convert.ToInt32(row["SoDon"]),
+                SoVe = Convert.ToInt32(row["SoVe"]),
                 TenDangNhap = Convert.ToString(row["TenDangNhap"]) ?? string.Empty,
                 TrangThaiTaiKhoan = !row.IsNull("TrangThaiTaiKhoan") && Convert.ToBoolean(row["TrangThaiTaiKhoan"])
             };
@@ -70,7 +80,7 @@ namespace QuanLyRapChieuPhim.BUS
             return danhSach;
         }
 
-        public void CapNhatThongTinCaNhan(KhachHangDTO khachHang)
+        public void CapNhatThongTinCaNhan(KhachHangDTO khachHang, bool doiAnh)
         {
             ArgumentNullException.ThrowIfNull(khachHang);
             if (khachHang.MaKH <= 0)
@@ -106,18 +116,29 @@ namespace QuanLyRapChieuPhim.BUS
                 }
             }
 
+            if (doiAnh && khachHang.AnhDaiDien is { Length: > 262144 })
+                throw new ArgumentException("Ảnh đại diện sau khi thu nhỏ phải dưới 256 KB.");
+
             if (khachHangDAL.SoDienThoaiDaTonTai(khachHang.MaKH, soDienThoai))
                 throw new InvalidOperationException("Số điện thoại này đã được sử dụng bởi khách hàng khác.");
 
-            int soDongCapNhat = khachHangDAL.CapNhatThongTinCaNhan(
-                khachHang.MaKH,
-                hoTen,
-                khachHang.NgaySinh?.Date,
-                soDienThoai,
-                email);
+            string? previousAvatar = null;
+            void Luu(string? duongDan)
+            {
+                int count = khachHangDAL.CapNhatThongTinCaNhan(khachHang.MaKH, hoTen, khachHang.NgaySinh?.Date,
+                    soDienThoai, email, doiAnh, duongDan, out previousAvatar);
+                if (count == 0)
+                    throw new InvalidOperationException("Không tìm thấy khách hàng để cập nhật.");
+            }
 
-            if (soDongCapNhat == 0)
-                throw new InvalidOperationException("Không tìm thấy khách hàng để cập nhật.");
+            if (doiAnh && khachHang.AnhDaiDien is byte[] anh)
+                khachHang.DuongDanAnhDaiDien = ImageStorage.Save(ImageFolder.Avatars, ".jpg", anh, Luu);
+            else
+            {
+                Luu(null);
+                if (doiAnh) khachHang.DuongDanAnhDaiDien = null;
+            }
+            if (doiAnh) ImageStorage.Cleanup(ImageFolder.Avatars, previousAvatar, khachHang.DuongDanAnhDaiDien);
         }
 
         public void CapNhatTrangThaiTaiKhoan(string tenDangNhap, bool trangThai)

@@ -125,8 +125,8 @@ public sealed partial class frmPhongChieu : CinemaForm
         if (e.Index < 0 || lstPhongChieu.Items[e.Index] is not CinemaRoomDTO room)
             return;
         bool selected = (e.State & DrawItemState.Selected) != 0;
-        var rowColor = e.Index % 2 == 0 ? Color.FromArgb(22, 29, 52) : Color.FromArgb(30, 38, 66);
-        using var background = new SolidBrush(selected ? Color.FromArgb(47, 66, 94) : rowColor);
+        var rowColor = e.Index % 2 == 0 ? CinemaTheme.PanelDark : CinemaTheme.Surface;
+        using var background = new SolidBrush(selected ? CinemaTheme.Selection : rowColor);
         var bounds = Rectangle.Inflate(e.Bounds, -2, -3);
         e.Graphics.FillRectangle(background, bounds);
 
@@ -134,12 +134,12 @@ public sealed partial class frmPhongChieu : CinemaForm
         const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
             TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
         var name = new Rectangle(bounds.Left + 6, bounds.Top, bounds.Width - countWidth - statusWidth - 6, bounds.Height);
-        TextRenderer.DrawText(e.Graphics, room.Name, e.Font, name, selected ? Color.FromArgb(255, 191, 65) : Color.White, flags);
+        TextRenderer.DrawText(e.Graphics, room.Name, e.Font, name, selected ? CinemaTheme.Accent : Color.White, flags);
         TextRenderer.DrawText(e.Graphics, $"{room.SeatCount} ghế", e.Font,
             new Rectangle(name.Right, bounds.Top, countWidth, bounds.Height), selected ? Color.White : CinemaTheme.Muted, flags);
         TextRenderer.DrawText(e.Graphics, room.Status, e.Font,
             new Rectangle(bounds.Right - statusWidth, bounds.Top, statusWidth, bounds.Height),
-            room.Status == "Bảo trì" ? Color.FromArgb(243, 234, 40) : Color.LightGreen, flags);
+            room.Status == "Bảo trì" ? CinemaTheme.Accent : Color.LightGreen, flags);
         if ((e.State & DrawItemState.Focus) != 0)
             e.DrawFocusRectangle();
     }

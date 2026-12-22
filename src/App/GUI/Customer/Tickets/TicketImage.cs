@@ -116,7 +116,7 @@ internal static class TicketImage
         }
         Cost("Tiền vé", invoice.SeatTotal);
         Cost("Bắp nước", invoice.ServiceTotal);
-        Cost("Giảm giá", -invoice.Discount);
+        Cost(invoice.PointsUsed > 0 ? $"Đổi {invoice.PointsUsed} điểm" : "Giảm giá", -invoice.Discount);
         y += 8;
         g.FillRectangle(fill, 24, y, 472, 48);
         Write("TỔNG TIỀN   " + Amount(invoice.Total), title, Accent, 24, y + 7, 472, center);

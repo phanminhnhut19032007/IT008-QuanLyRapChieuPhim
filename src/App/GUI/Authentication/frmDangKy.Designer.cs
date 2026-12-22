@@ -28,7 +28,6 @@
         /// </summary>
         private void InitializeComponent()
         {
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(frmDangKy));
             tbHoTen = new TextBox();
             lb1 = new Label();
             lb2 = new Label();
@@ -52,6 +51,8 @@
             // 
             // tbHoTen
             // 
+            tbHoTen.BackColor = Color.FromArgb(255, 248, 236);
+            tbHoTen.ForeColor = Color.FromArgb(47, 24, 29);
             tbHoTen.Location = new Point(50, 95);
             tbHoTen.Name = "tbHoTen";
             tbHoTen.Size = new Size(226, 27);
@@ -60,10 +61,9 @@
             // lb1
             // 
             lb1.AutoSize = true;
-            lb1.BackColor = SystemColors.ButtonFace;
             lb1.Font = new Font("Segoe UI Semibold", 13.8F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lb1.ForeColor = Color.IndianRed;
-            lb1.Location = new Point(123, 24);
+            lb1.ForeColor = Color.FromArgb(255, 247, 232);
+            lb1.Location = new Point(163, 24);
             lb1.Name = "lb1";
             lb1.Size = new Size(245, 31);
             lb1.TabIndex = 1;
@@ -81,7 +81,7 @@
             // lb3
             // 
             lb3.AutoSize = true;
-            lb3.Location = new Point(331, 72);
+            lb3.Location = new Point(299, 72);
             lb3.Name = "lb3";
             lb3.Size = new Size(101, 20);
             lb3.TabIndex = 5;
@@ -89,6 +89,8 @@
             // 
             // tbSoDienThoai
             // 
+            tbSoDienThoai.BackColor = Color.FromArgb(255, 248, 236);
+            tbSoDienThoai.ForeColor = Color.FromArgb(47, 24, 29);
             tbSoDienThoai.Location = new Point(299, 95);
             tbSoDienThoai.Name = "tbSoDienThoai";
             tbSoDienThoai.Size = new Size(226, 27);
@@ -105,6 +107,8 @@
             // 
             // tbTenTaiKhoan
             // 
+            tbTenTaiKhoan.BackColor = Color.FromArgb(255, 248, 236);
+            tbTenTaiKhoan.ForeColor = Color.FromArgb(47, 24, 29);
             tbTenTaiKhoan.Location = new Point(50, 278);
             tbTenTaiKhoan.Name = "tbTenTaiKhoan";
             tbTenTaiKhoan.Size = new Size(475, 27);
@@ -121,6 +125,8 @@
             // 
             // tbMatKhau
             // 
+            tbMatKhau.BackColor = Color.FromArgb(255, 248, 236);
+            tbMatKhau.ForeColor = Color.FromArgb(47, 24, 29);
             tbMatKhau.Location = new Point(50, 341);
             tbMatKhau.Name = "tbMatKhau";
             tbMatKhau.Size = new Size(475, 27);
@@ -137,6 +143,8 @@
             // 
             // tbNhapLaiMatKhau
             // 
+            tbNhapLaiMatKhau.BackColor = Color.FromArgb(255, 248, 236);
+            tbNhapLaiMatKhau.ForeColor = Color.FromArgb(47, 24, 29);
             tbNhapLaiMatKhau.Location = new Point(50, 394);
             tbNhapLaiMatKhau.Name = "tbNhapLaiMatKhau";
             tbNhapLaiMatKhau.Size = new Size(475, 27);
@@ -144,7 +152,8 @@
             // 
             // pnlDangKy
             // 
-            pnlDangKy.BackgroundImageLayout = ImageLayout.Stretch;
+            pnlDangKy.BackColor = Color.FromArgb(48, 24, 32);
+            pnlDangKy.ForeColor = Color.FromArgb(255, 247, 232);
             pnlDangKy.Controls.Add(label2);
             pnlDangKy.Controls.Add(dtpNgaySinh);
             pnlDangKy.Controls.Add(tbEmail);
@@ -189,6 +198,8 @@
             // 
             // tbEmail
             // 
+            tbEmail.BackColor = Color.FromArgb(255, 248, 236);
+            tbEmail.ForeColor = Color.FromArgb(47, 24, 29);
             tbEmail.Location = new Point(50, 216);
             tbEmail.Name = "tbEmail";
             tbEmail.Size = new Size(475, 27);
@@ -206,22 +217,28 @@
             // btnQuayLai
             // 
             btnQuayLai.Font = new Font("Segoe UI", 10.8F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            btnQuayLai.Location = new Point(79, 436);
+            btnQuayLai.BackColor = Color.FromArgb(27, 74, 64);
+            btnQuayLai.FlatAppearance.BorderSize = 0;
+            btnQuayLai.FlatStyle = FlatStyle.Flat;
+            btnQuayLai.ForeColor = Color.White;
+            btnQuayLai.Location = new Point(50, 436);
             btnQuayLai.Name = "btnQuayLai";
-            btnQuayLai.Size = new Size(199, 39);
+            btnQuayLai.Size = new Size(226, 42);
             btnQuayLai.TabIndex = 13;
             btnQuayLai.Text = "Quay lại ";
-            btnQuayLai.UseVisualStyleBackColor = true;
+            btnQuayLai.UseVisualStyleBackColor = false;
             btnQuayLai.Click += btnQuayLai_Click;
             // 
             // btnDangKy
             // 
-            btnDangKy.BackColor = Color.Brown;
+            btnDangKy.BackColor = Color.FromArgb(193, 34, 57);
+            btnDangKy.FlatAppearance.BorderSize = 0;
+            btnDangKy.FlatStyle = FlatStyle.Flat;
+            btnDangKy.ForeColor = Color.White;
             btnDangKy.Font = new Font("Segoe UI", 10.8F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            btnDangKy.ForeColor = SystemColors.ButtonFace;
-            btnDangKy.Location = new Point(284, 436);
+            btnDangKy.Location = new Point(299, 436);
             btnDangKy.Name = "btnDangKy";
-            btnDangKy.Size = new Size(189, 39);
+            btnDangKy.Size = new Size(226, 42);
             btnDangKy.TabIndex = 12;
             btnDangKy.Text = "Đăng ký";
             btnDangKy.UseVisualStyleBackColor = false;
@@ -231,9 +248,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = SystemColors.Control;
-            BackgroundImage = (Image)resources.GetObject("$this.BackgroundImage");
-            BackgroundImageLayout = ImageLayout.Stretch;
+            BackColor = Color.FromArgb(126, 13, 36);
             ClientSize = new Size(1061, 546);
             Controls.Add(pnlDangKy);
             DoubleBuffered = true;

@@ -1,4 +1,6 @@
-﻿using System;
+﻿#nullable enable annotations
+using Cinema.GUI.Forms.SqlServer;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -155,8 +157,8 @@ namespace QuanLyRapChieuPhim.GUI
 
             using (LinearGradientBrush brush = new LinearGradientBrush(
                 rect,
-                Color.FromArgb(45, 22, 68),
-                Color.FromArgb(18, 30, 70),
+                CinemaTheme.Card,
+                CinemaTheme.Background,
                 45F))
             {
                 e.Graphics.FillRectangle(brush, e.ClipRectangle);
@@ -174,8 +176,8 @@ namespace QuanLyRapChieuPhim.GUI
             using (GraphicsPath path = TaoDuongBoGoc(rect, 12))
             using (LinearGradientBrush brush = new LinearGradientBrush(
                 rect,
-                Color.FromArgb(118, 62, 160),
-                Color.FromArgb(52, 86, 175),
+                CinemaTheme.Selection,
+                CinemaTheme.Header,
                 45F))
             {
                 e.Graphics.FillPath(brush, path);
@@ -191,7 +193,7 @@ namespace QuanLyRapChieuPhim.GUI
 
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using (GraphicsPath path = TaoDuongBoGoc(rect, 14))
-            using (SolidBrush brush = new SolidBrush(Color.White))
+            using (SolidBrush brush = new SolidBrush(panel.BackColor))
             {
                 e.Graphics.FillPath(brush, path);
             }
@@ -209,48 +211,54 @@ namespace QuanLyRapChieuPhim.GUI
             return path;
         }
 
-        private void frmKhachHang_Load(object sender, EventArgs e)
+        private int requestVersion;
+
+        private async void frmKhachHang_Load(object sender, EventArgs e)
         {
             ResizeCustomers(sender, e);
-            HienThiDanhSachKhachHang();
+            await HienThiDanhSachKhachHangAsync();
         }
 
-        private void HienThiDanhSachKhachHang()
+        private async Task HienThiDanhSachKhachHangAsync()
         {
+            int version = ++requestVersion;
             try
             {
                 string tuKhoa = txtTimKiemSDT.Text.Trim();
                 string trangThai = cboTrangThai.SelectedItem?.ToString() ?? "Tất cả";
-                dgvKhachHang.DataSource = khachHangBUS.TimKiemKhachHang(tuKhoa, trangThai);
+                var rows = await Task.Run(() => khachHangBUS.TimKiemKhachHang(tuKhoa, trangThai));
+                if (!IsDisposed && !Disposing && version == requestVersion)
+                    dgvKhachHang.DataSource = rows;
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi khi tải danh sách khách hàng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!IsDisposed && !Disposing && version == requestVersion)
+                    MessageBox.Show("Lỗi khi tải danh sách khách hàng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
-        private void txtTimKiemSDT_KeyDown(object sender, KeyEventArgs e)
+        private async void txtTimKiemSDT_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode != Keys.Enter)
                 return;
 
             e.SuppressKeyPress = true;
             e.Handled = true;
-            HienThiDanhSachKhachHang();
+            await HienThiDanhSachKhachHangAsync();
         }
 
-        private void cboTrangThai_SelectedIndexChanged(object sender, EventArgs e)
+        private async void cboTrangThai_SelectedIndexChanged(object sender, EventArgs e)
         {
-            HienThiDanhSachKhachHang();
+            if (IsHandleCreated) await HienThiDanhSachKhachHangAsync();
         }
 
-        private void btnLamMoi_Click(object sender, EventArgs e)
+        private async void btnLamMoi_Click(object sender, EventArgs e)
         {
             txtTimKiemSDT.Clear();
             if (cboTrangThai.SelectedIndex != 0)
                 cboTrangThai.SelectedIndex = 0;
             else
-                HienThiDanhSachKhachHang();
+                await HienThiDanhSachKhachHangAsync();
         }
 
         private void dgvKhachHang_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -266,7 +274,7 @@ namespace QuanLyRapChieuPhim.GUI
         }
 
 
-        private void button1_Click(object sender, EventArgs e)
+        private async void button1_Click(object sender, EventArgs e)
         {
             if (khachHangDangChon == null)
             {
@@ -282,14 +290,17 @@ namespace QuanLyRapChieuPhim.GUI
 
             bool trangThaiMoi = !khachHangDangChon.TrangThaiTaiKhoan;
             int maKH = khachHangDangChon.MaKH;
-                button1.Enabled = false;
+            var login = khachHangDangChon.TenDangNhap;
+            Enabled = false;
             try
             {
-                khachHangBUS.CapNhatTrangThaiTaiKhoan(khachHangDangChon.TenDangNhap, trangThaiMoi);
+                await Task.Run(() => khachHangBUS.CapNhatTrangThaiTaiKhoan(login, trangThaiMoi));
+                if (IsDisposed || Disposing) return;
                 khachHangDangChon.TrangThaiTaiKhoan = trangThaiMoi;
                 khachHangDangChon.TrangThai = trangThaiMoi ? "Hoạt động" : "Bị khóa";
                 HienThiChiTietKhachHang(khachHangDangChon);
-                HienThiDanhSachKhachHang();
+                await HienThiDanhSachKhachHangAsync();
+                if (IsDisposed || Disposing) return;
                 ChonDongKhachHang(maKH);
                 MessageBox.Show(
                     trangThaiMoi ? "Đã mở khóa tài khoản." : "Đã khóa tài khoản.",
@@ -303,7 +314,7 @@ namespace QuanLyRapChieuPhim.GUI
             }
             finally
             {
-                button1.Enabled = khachHangDangChon != null && !string.IsNullOrWhiteSpace(khachHangDangChon.TenDangNhap);
+                if (!IsDisposed && !Disposing) Enabled = true;
             }
         }
 

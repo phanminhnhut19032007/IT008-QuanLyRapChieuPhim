@@ -1,3 +1,5 @@
+#nullable enable annotations
+using Cinema.BUS.Imaging;
 using Cinema.Controls;
 using Cinema.FuntionHelper;
 using Cinema.Model;
@@ -15,11 +17,11 @@ namespace Cinema
 {
     public class MovieManagerForm : Form
     {
-        private static readonly Color BgDark = Color.FromArgb(17, 23, 42);
-        private static readonly Color CardBg = Color.FromArgb(28, 34, 62);
-        private static readonly Color PurpleBg = Color.FromArgb(44, 34, 85);
-        private static readonly Color AccentYellow = Color.FromArgb(243, 234, 40);
-        private static readonly Color AccentOrange = Color.FromArgb(243, 112, 33);
+        private static readonly Color BgDark = CinemaTheme.Background;
+        private static readonly Color CardBg = CinemaTheme.Surface;
+        private static readonly Color HeaderBg = CinemaTheme.Header;
+        private static readonly Color HeaderText = CinemaTheme.Text;
+        private static readonly Color ActionColor = CinemaTheme.Primary;
 
         private readonly CinemaSession _session;
         private Form _activePage;
@@ -27,6 +29,9 @@ namespace Cinema
         private const string MoviesTitle = "Quản Lý Danh Sách Phim - Cinestar";
         // Tầng truy xuất dữ liệu SQL Server
         private readonly MovieBUS _movieDal = new MovieBUS();
+        private readonly Func<string, string, CancellationToken, Task<List<Movie>>> _searchMovies;
+        private CancellationTokenSource _search;
+        private bool _saving;
         private List<Movie> _currentMovies = new List<Movie>();
         private readonly AdminSidebar _sidebar = new AdminSidebar(); // Đổi tên class nếu UserControl của bạn tên khác (vd: AdminSideBar)
         private readonly Panel _pnlMainContent = new Panel();
@@ -42,6 +47,7 @@ namespace Cinema
         private readonly DateTimePicker _dtpRelease = new DateTimePicker();
         private readonly TextBox _txtTrailer = new TextBox();
         private readonly TextBox _txtPosterFile = new TextBox();
+        private ImageUpload? _pendingPoster;
         private readonly TextBox _txtDescription = new TextBox();
         private readonly PictureBox _picPreview = new PictureBox();
 
@@ -56,12 +62,16 @@ namespace Cinema
         private readonly Button _btnDelete = new Button();
         private readonly Button _btnClear = new Button();
 
-        internal MovieManagerForm(CinemaSession session)
+        internal MovieManagerForm(CinemaSession session) : this(session, null) { }
+
+        private MovieManagerForm(CinemaSession session,
+            Func<string, string, CancellationToken, Task<List<Movie>>> searchMovies)
         {
             if (session == null || !session.IsAdmin)
                 throw new UnauthorizedAccessException("Bạn không có quyền quản trị!");
 
             _session = session;
+            _searchMovies = searchMovies ?? _movieDal.SearchMoviesAsync;
 
             Text = MoviesTitle;
             Size = new Size(1480, 780);
@@ -97,7 +107,8 @@ namespace Cinema
 
             ResumeLayout(true);
 
-            Shown += (_, _) => LoadMovieGrid();
+            Shown += async (_, _) => await LoadMovieGridAsync();
+            Disposed += (_, _) => _search?.Cancel();
         }
 
         // ================= 1. THANH TIÊU ĐỀ =================
@@ -107,13 +118,13 @@ namespace Cinema
             {
                 Dock = DockStyle.Top,
                 Height = 58,
-                BackColor = PurpleBg
+                BackColor = HeaderBg
             };
 
             var lblTitle = new Label
             {
                 Text = "🎬  QUẢN LÝ PHIM (THÊM - XÓA - SỬA)",
-                ForeColor = AccentYellow,
+                ForeColor = HeaderText,
                 Font = new Font("Segoe UI", 14.5f, FontStyle.Bold),
                 AutoSize = false,
                 Bounds = new Rectangle(24, 12, 650, 34),
@@ -127,11 +138,11 @@ namespace Cinema
                 Location = new Point(1000, 11),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = BgDark,
-                ForeColor = AccentYellow,
+                ForeColor = HeaderText,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnClose.FlatAppearance.BorderColor = AccentYellow;
+            btnClose.FlatAppearance.BorderColor = CinemaTheme.Muted;
             btnClose.FlatAppearance.BorderSize = 1;
             btnClose.Click += (s, e) =>
             {
@@ -170,7 +181,7 @@ namespace Cinema
 
             _txtId.ReadOnly = true;
             _txtId.PlaceholderText = "Tự động";
-            _txtId.BackColor = Color.FromArgb(230, 234, 242);
+            _txtId.BackColor = Color.FromArgb(239, 228, 217);
 
             AddFieldLabel(pnlForm, "Tên phim (*):", 16, 53, 110);
             AddStyledTextBox(pnlForm, _txtTitle, 130, 52, 215);
@@ -219,19 +230,19 @@ namespace Cinema
             AddFieldLabel(pnlForm, "File Poster:", 365, 129, 145);
             AddStyledTextBox(pnlForm, _txtPosterFile, 515, 128, 185);
             _txtPosterFile.ReadOnly = true;
-            _txtPosterFile.BackColor = Color.FromArgb(240, 242, 248);
+            _txtPosterFile.BackColor = Color.FromArgb(247, 237, 222);
 
             var btnBrowse = new Button
             {
                 Text = "Chọn ảnh",
                 Bounds = new Rectangle(706, 127, 104, 29),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = PurpleBg,
-                ForeColor = AccentYellow,
+                BackColor = HeaderBg,
+                ForeColor = HeaderText,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnBrowse.FlatAppearance.BorderColor = AccentYellow;
+            btnBrowse.FlatAppearance.BorderColor = HeaderText;
             btnBrowse.FlatAppearance.BorderSize = 1;
             btnBrowse.Click += BtnBrowse_Click;
             pnlForm.Controls.Add(btnBrowse);
@@ -249,6 +260,7 @@ namespace Cinema
             _picPreview.BackColor = BgDark;
             _picPreview.SizeMode = PictureBoxSizeMode.Zoom;
             _picPreview.BorderStyle = BorderStyle.FixedSingle;
+            _picPreview.Disposed += (_, _) => _picPreview.Image?.Dispose();
             pnlForm.Controls.Add(_picPreview);
 
             var lblPreviewHint = new Label
@@ -262,10 +274,10 @@ namespace Cinema
             pnlForm.Controls.Add(lblPreviewHint);
 
             // --- CỘT 4: Nhóm 4 nút CRUD ---
-            ConfigureActionButton(pnlForm, _btnAdd, "➕  Thêm phim", AccentOrange, Color.White, new Rectangle(1018, 16, 185, 44));
-            ConfigureActionButton(pnlForm, _btnUpdate, "✏️  Cập nhật (Sửa)", Color.FromArgb(37, 99, 235), Color.White, new Rectangle(1018, 72, 185, 44));
-            ConfigureActionButton(pnlForm, _btnDelete, "🗑️  Xóa phim", Color.FromArgb(220, 38, 38), Color.White, new Rectangle(1018, 128, 185, 44));
-            ConfigureActionButton(pnlForm, _btnClear, "🔄  Làm mới form", PurpleBg, AccentYellow, new Rectangle(1018, 184, 185, 44));
+            ConfigureActionButton(pnlForm, _btnAdd, "➕  Thêm phim", ActionColor, Color.White, new Rectangle(1018, 16, 185, 44));
+            ConfigureActionButton(pnlForm, _btnUpdate, "✏️  Cập nhật (Sửa)", Color.FromArgb(21, 105, 82), Color.White, new Rectangle(1018, 72, 185, 44));
+            ConfigureActionButton(pnlForm, _btnDelete, "🗑️  Xóa phim", Color.FromArgb(117, 42, 59), Color.White, new Rectangle(1018, 128, 185, 44));
+            ConfigureActionButton(pnlForm, _btnClear, "🔄  Làm mới form", CinemaTheme.Raised, HeaderText, new Rectangle(1018, 184, 185, 44));
 
             _btnAdd.Click += BtnAdd_Click;
             _btnUpdate.Click += BtnUpdate_Click;
@@ -286,7 +298,7 @@ namespace Cinema
             {
                 Text = "* Bấm chọn một dòng phim ở bảng bên dưới để chỉnh sửa hoặc xóa. Khi thêm mới, Mã phim không được trùng.",
                 Bounds = new Rectangle(16, 270, 980, 22),
-                ForeColor = Color.FromArgb(180, 190, 210),
+                ForeColor = CinemaTheme.Muted,
                 Font = new Font("Segoe UI", 9f, FontStyle.Italic)
             };
             pnlForm.Controls.Add(lblNote);
@@ -328,7 +340,7 @@ namespace Cinema
 
             _txtSearch.Bounds = new Rectangle(285, 13, 310, 28);
             _txtSearch.Font = new Font("Segoe UI", 9.5f);
-            _txtSearch.TextChanged += (s, e) => LoadMovieGrid();
+            _txtSearch.TextChanged += async (_, _) => await LoadMovieGridAsync(delay: true);
 
             var lblFilter = new Label
             {
@@ -345,7 +357,7 @@ namespace Cinema
             _cboFilterStatus.Font = new Font("Segoe UI", 9.5f);
             _cboFilterStatus.Items.AddRange(new object[] { "Tất cả phim", "Đang chiếu", "Sắp chiếu" });
             _cboFilterStatus.SelectedIndex = 0;
-            _cboFilterStatus.SelectedIndexChanged += (s, e) => LoadMovieGrid();
+            _cboFilterStatus.SelectedIndexChanged += async (_, _) => await LoadMovieGridAsync();
 
             pnlSearch.Controls.Add(lblSearch);
             pnlSearch.Controls.Add(_txtSearch);
@@ -375,17 +387,20 @@ namespace Cinema
             _dgvMovies.RowTemplate.Height = 34;
 
             _dgvMovies.EnableHeadersVisualStyles = false;
-            _dgvMovies.ColumnHeadersDefaultCellStyle.BackColor = PurpleBg;
-            _dgvMovies.ColumnHeadersDefaultCellStyle.ForeColor = AccentYellow;
+            _dgvMovies.ColumnHeadersDefaultCellStyle.BackColor = CinemaTheme.TableHeader;
+            _dgvMovies.ColumnHeadersDefaultCellStyle.ForeColor = HeaderText;
+            _dgvMovies.ColumnHeadersDefaultCellStyle.SelectionBackColor = CinemaTheme.TableHeader;
+            _dgvMovies.ColumnHeadersDefaultCellStyle.SelectionForeColor = HeaderText;
+            _dgvMovies.GridColor = CinemaTheme.Border;
             _dgvMovies.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
             _dgvMovies.ColumnHeadersHeight = 38;
 
-            _dgvMovies.DefaultCellStyle.BackColor = Color.FromArgb(22, 29, 52);
+            _dgvMovies.DefaultCellStyle.BackColor = CinemaTheme.PanelDark;
             _dgvMovies.DefaultCellStyle.ForeColor = Color.White;
             _dgvMovies.DefaultCellStyle.Font = new Font("Segoe UI", 9.5f);
-            _dgvMovies.DefaultCellStyle.SelectionBackColor = AccentOrange;
+            _dgvMovies.DefaultCellStyle.SelectionBackColor = CinemaTheme.Selection;
             _dgvMovies.DefaultCellStyle.SelectionForeColor = Color.White;
-            _dgvMovies.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(30, 38, 66);
+            _dgvMovies.AlternatingRowsDefaultCellStyle.BackColor = CinemaTheme.Surface;
 
             _dgvMovies.Columns.Add("Id", "Mã Phim");
             _dgvMovies.Columns.Add("Title", "Tên Phim");
@@ -418,18 +433,23 @@ namespace Cinema
 
         // ================= XỬ LÝ DỮ LIỆU VỚI DATABASE =================
 
-        private void LoadMovieGrid()
+        private async Task LoadMovieGridAsync(bool delay = false)
         {
+            _search?.Cancel();
+            using var request = new CancellationTokenSource();
+            _search = request;
             try
             {
-                _dgvMovies.Rows.Clear();
+                if (delay) await Task.Delay(300, request.Token);
+                if (request.IsCancellationRequested || IsDisposed || Disposing) return;
                 string keyword = _txtSearch.Text.Trim();
                 string? filter = _cboFilterStatus.SelectedItem?.ToString();
                 if (filter == "Tất cả phim") filter = null;
 
-                _currentMovies = string.IsNullOrEmpty(keyword)
-                    ? _movieDal.GetMovies(filter)
-                    : _movieDal.SearchMovies(keyword, filter);
+                var rows = await _searchMovies(keyword, filter, request.Token);
+                if (request.IsCancellationRequested || IsDisposed || Disposing) return;
+                _currentMovies = rows;
+                _dgvMovies.Rows.Clear();
 
                 foreach (var m in _currentMovies)
                 {
@@ -439,7 +459,31 @@ namespace Cinema
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Lỗi tải danh sách phim từ database:\n{ex.Message}", "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!request.IsCancellationRequested && !IsDisposed && !Disposing)
+                    MessageBox.Show(this, $"Lỗi tải danh sách phim từ database:\n{ex.Message}", "Lỗi kết nối", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (_search == request) _search = null;
+            }
+        }
+
+        private async Task<bool> SaveMovieAsync(Func<bool> save)
+        {
+            if (_saving) return false;
+            _saving = true;
+            _search?.Cancel();
+            _pnlMainContent.Enabled = _sidebar.Enabled = false;
+            try
+            {
+                if (!await Task.Run(save) || IsDisposed || Disposing) return false;
+                await LoadMovieGridAsync();
+                return !IsDisposed && !Disposing;
+            }
+            finally
+            {
+                _saving = false;
+                if (!IsDisposed && !Disposing) _pnlMainContent.Enabled = _sidebar.Enabled = true;
             }
         }
 
@@ -453,15 +497,16 @@ namespace Cinema
 
             _txtId.Text = m.id;
             _txtId.ReadOnly = true;
-            _txtId.BackColor = Color.FromArgb(230, 234, 242);
+            _txtId.BackColor = Color.FromArgb(239, 228, 217);
             _txtTitle.Text = m.title;
             _txtGenre.Text = m.genre;
             _txtNation.Text = m.nation;
             _numDuration.Value = Math.Clamp(m.duration, 1, 500);
             _cboAge.SelectedItem = _cboAge.Items.Contains(m.age) ? m.age : "P";
             _cboStatus.SelectedItem = _cboStatus.Items.Contains(m.status) ? m.status : "Đang chiếu";
-            _dtpRelease.Value = m.releasedate ?? DateTime.Today;
+            _dtpRelease.Value = m.releasedate ?? CinemaClock.Today;
             _txtTrailer.Text = m.trailer;
+            _pendingPoster = null;
             _txtPosterFile.Text = m.pathposterfile ?? "";
             _txtDescription.Text = m.description ?? "";
 
@@ -481,18 +526,10 @@ namespace Cinema
 
             try
             {
-                string fileName = Path.GetFileName(ofd.FileName);
-                string destPath = ImageHelper.ResPath(fileName);
-                string? destDir = Path.GetDirectoryName(destPath);
-
-                if (!string.IsNullOrEmpty(destDir) && !Directory.Exists(destDir))
-                    Directory.CreateDirectory(destDir);
-
-                if (!string.Equals(ofd.FileName, destPath, StringComparison.OrdinalIgnoreCase))
-                    File.Copy(ofd.FileName, destPath, overwrite: true);
-
-                _txtPosterFile.Text = fileName;
-                LoadPreviewImage(fileName);
+                _pendingPoster = ImageHelper.SelectImage(ofd.FileName, out var preview);
+                _txtPosterFile.Text = Path.GetFileName(ofd.FileName);
+                _picPreview.Image?.Dispose();
+                _picPreview.Image = preview;
             }
             catch (Exception ex)
             {
@@ -500,7 +537,7 @@ namespace Cinema
             }
         }
 
-        private void BtnAdd_Click(object? sender, EventArgs e)
+        private async void BtnAdd_Click(object? sender, EventArgs e)
         {
             if (!string.IsNullOrWhiteSpace(_txtId.Text))
             {
@@ -520,9 +557,9 @@ namespace Cinema
                 // SQL Server sẽ tự sinh mã phim
                 var newMovie = BuildMovieFromInputs(string.Empty);
 
-                if (_movieDal.Insert(newMovie))
+                var poster = _pendingPoster;
+                if (await SaveMovieAsync(() => _movieDal.Insert(newMovie, poster)))
                 {
-                    LoadMovieGrid();
                     ClearInputs();
 
                     MessageBox.Show(
@@ -542,7 +579,7 @@ namespace Cinema
             }
         }
 
-        private void BtnUpdate_Click(object? sender, EventArgs e)
+        private async void BtnUpdate_Click(object? sender, EventArgs e)
         {
             string id = _txtId.Text.Trim();
             if (!_txtId.ReadOnly || string.IsNullOrEmpty(id))
@@ -561,9 +598,11 @@ namespace Cinema
             {
                 var updatedMovie = BuildMovieFromInputs(id);
 
-                if (_movieDal.Update(updatedMovie))
+                var poster = _pendingPoster;
+                if (await SaveMovieAsync(() => _movieDal.Update(updatedMovie, poster)))
                 {
-                    LoadMovieGrid();
+                    _pendingPoster = null;
+                    _txtPosterFile.Text = updatedMovie.pathposterfile ?? "";
                     MessageBox.Show("Đã cập nhật thông tin phim xuống SQL Server!", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
@@ -573,7 +612,7 @@ namespace Cinema
             }
         }
 
-        private void BtnDelete_Click(object? sender, EventArgs e)
+        private async void BtnDelete_Click(object? sender, EventArgs e)
         {
             string id = _txtId.Text.Trim();
             if (!_txtId.ReadOnly || string.IsNullOrEmpty(id))
@@ -592,9 +631,8 @@ namespace Cinema
 
             try
             {
-                if (_movieDal.Delete(id))
+                if (await SaveMovieAsync(() => _movieDal.Delete(id)))
                 {
-                    LoadMovieGrid();
                     ClearInputs();
                     MessageBox.Show("Đã xóa phim khỏi database!", "Đã xóa", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -628,7 +666,7 @@ namespace Cinema
         private void ClearInputs()
         {
             _txtId.ReadOnly = true;
-            _txtId.BackColor = Color.FromArgb(230, 234, 242);
+            _txtId.BackColor = Color.FromArgb(239, 228, 217);
             _txtId.Clear();
             _txtTitle.Clear();
             _txtGenre.Clear();
@@ -636,8 +674,9 @@ namespace Cinema
             _numDuration.Value = 120;
             _cboAge.SelectedIndex = 0;
             _cboStatus.SelectedIndex = 0;
-            _dtpRelease.Value = DateTime.Today;
+            _dtpRelease.Value = CinemaClock.Today;
             _txtTrailer.Clear();
+            _pendingPoster = null;
             _txtPosterFile.Clear();
             _txtDescription.Clear();
             _picPreview.Image?.Dispose();
@@ -667,20 +706,7 @@ namespace Cinema
         private void LoadPreviewImage(string? fileName)
         {
             _picPreview.Image?.Dispose();
-            _picPreview.Image = null;
-
-            if (string.IsNullOrWhiteSpace(fileName)) return;
-            string path = ImageHelper.ResPath(fileName);
-            if (!File.Exists(path)) return;
-
-            try
-            {
-                byte[] bytes = File.ReadAllBytes(path);
-                using var ms = new MemoryStream(bytes);
-                using var img = Image.FromStream(ms);
-                _picPreview.Image = new Bitmap(img);
-            }
-            catch { }
+            _picPreview.Image = ImageHelper.LoadPoster(fileName, 720);
         }
 
         // ================= HÀM TIỆN ÍCH UI =================
@@ -721,7 +747,7 @@ namespace Cinema
             parent.Controls.Add(btn);
         }
 
-        private bool CanLeavePage() => _activePage is not { Enabled: false }
+        private bool CanLeavePage() => !_saving && _activePage is not { Enabled: false }
             && (_activePage is not frmPhongChieu rooms || rooms.ConfirmDiscard())
             && (_activePage is not frmDichVu snacks || snacks.ConfirmDiscard());
 

@@ -11,14 +11,14 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
         using var command = Command(connection, """
             SELECT hd.MaHoaDon, hd.NgayLap, hd.PhuongThucThanhToan, hd.TienVe, hd.TienDichVu,
                    hd.GiamGia, hd.TongTien, v.MaVe, ph.TenPhim, ph.Poster, p.TenPhong,
-                   lc.ThoiGianBatDau, lc.TrangThai, g.TenGhe
+                   lc.ThoiGianBatDau, lc.TrangThai, g.TenGhe, hd.TrangThaiThanhToan, hd.DiemDaDung, hd.DiemDaCong
             FROM dbo.HoaDon hd
             LEFT JOIN dbo.Ve v ON v.MaHoaDon = hd.MaHoaDon
             LEFT JOIN dbo.LichChieu lc ON lc.MaLichChieu = v.MaLichChieu
             LEFT JOIN dbo.Phim ph ON ph.MaPhim = lc.MaPhim
             LEFT JOIN dbo.PhongChieu p ON p.MaPhong = lc.MaPhong
             LEFT JOIN dbo.Ghe g ON g.MaGhe = v.MaGhe
-            WHERE hd.MaKH = @MaKH AND hd.TrangThaiThanhToan = N'Đã thanh toán'
+            WHERE hd.MaKH = @MaKH
             ORDER BY hd.NgayLap DESC, hd.MaHoaDon DESC, v.MaVe;
             """, Int("@MaKH", customerId));
         using var reader = command.ExecuteReader();
@@ -26,7 +26,7 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
         while (reader.Read())
         {
             if (history.Count == 0 || history[^1].Id != reader.GetInt32(0))
-                history.Add(MapInvoice(reader));
+                history.Add(MapInvoice(reader, 14));
             if (reader.IsDBNull(7)) continue;
             history[^1].Tickets.Add(new CinemaTicketDTO
             {
@@ -42,7 +42,8 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
     {
         using var connection = database.Open();
         using var command = Command(connection, """
-            SELECT MaHoaDon, NgayLap, PhuongThucThanhToan, TienVe, TienDichVu, GiamGia, TongTien
+            SELECT MaHoaDon, NgayLap, PhuongThucThanhToan, TienVe, TienDichVu, GiamGia, TongTien,
+                   TrangThaiThanhToan, DiemDaDung, DiemDaCong
             FROM dbo.HoaDon
             WHERE MaHoaDon = @MaHoaDon AND MaKH = @MaKH AND TrangThaiThanhToan = N'Đã thanh toán';
 
@@ -75,7 +76,7 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
         if (!reader.Read())
             return null;
 
-        var invoice = MapInvoice(reader);
+        var invoice = MapInvoice(reader, 7);
         reader.NextResult();
         while (reader.Read())
             invoice.Tickets.Add(new CinemaTicketDTO
@@ -97,11 +98,12 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
         return invoice;
     }
 
-    private static CinemaInvoiceDTO MapInvoice(System.Data.Common.DbDataReader r) => new()
+    private static CinemaInvoiceDTO MapInvoice(System.Data.Common.DbDataReader r, int status) => new()
     {
         Id = r.GetInt32(0), CreatedAt = r.GetDateTime(1),
         PaymentMethod = r.IsDBNull(2) ? "" : r.GetString(2),
         SeatTotal = r.GetDecimal(3), ServiceTotal = r.GetDecimal(4),
-        Discount = r.GetDecimal(5), Total = r.GetDecimal(6)
+        Discount = r.GetDecimal(5), Total = r.GetDecimal(6), PaymentStatus = r.GetString(status),
+        PointsUsed = r.GetInt32(status + 1), PointsEarned = r.IsDBNull(status + 2) ? null : r.GetInt32(status + 2)
     };
 }

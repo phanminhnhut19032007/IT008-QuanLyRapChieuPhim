@@ -28,7 +28,6 @@
         /// </summary>
         private void InitializeComponent()
         {
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(frmDoiMatKhau));
             lb1 = new Label();
             lb2 = new Label();
             tbSoDienThoai = new TextBox();
@@ -70,6 +69,8 @@
             // tbSoDienThoai
             // 
             tbSoDienThoai.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            tbSoDienThoai.BackColor = Color.FromArgb(255, 248, 236);
+            tbSoDienThoai.ForeColor = Color.FromArgb(47, 24, 29);
             tbSoDienThoai.Location = new Point(204, 113);
             tbSoDienThoai.Name = "tbSoDienThoai";
             tbSoDienThoai.Size = new Size(306, 27);
@@ -78,6 +79,8 @@
             // tbMatKhauCu
             // 
             tbMatKhauCu.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            tbMatKhauCu.BackColor = Color.FromArgb(255, 248, 236);
+            tbMatKhauCu.ForeColor = Color.FromArgb(47, 24, 29);
             tbMatKhauCu.Location = new Point(204, 237);
             tbMatKhauCu.Name = "tbMatKhauCu";
             tbMatKhauCu.Size = new Size(306, 27);
@@ -86,6 +89,8 @@
             // tbMatKhauMoi
             // 
             tbMatKhauMoi.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            tbMatKhauMoi.BackColor = Color.FromArgb(255, 248, 236);
+            tbMatKhauMoi.ForeColor = Color.FromArgb(47, 24, 29);
             tbMatKhauMoi.Location = new Point(204, 307);
             tbMatKhauMoi.Name = "tbMatKhauMoi";
             tbMatKhauMoi.Size = new Size(306, 27);
@@ -94,6 +99,8 @@
             // tbXacNhanMatKhauMoi
             // 
             tbXacNhanMatKhauMoi.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            tbXacNhanMatKhauMoi.BackColor = Color.FromArgb(255, 248, 236);
+            tbXacNhanMatKhauMoi.ForeColor = Color.FromArgb(47, 24, 29);
             tbXacNhanMatKhauMoi.Location = new Point(204, 372);
             tbXacNhanMatKhauMoi.Name = "tbXacNhanMatKhauMoi";
             tbXacNhanMatKhauMoi.Size = new Size(306, 27);
@@ -111,22 +118,30 @@
             // 
             // btnXacNhan
             // 
+            btnXacNhan.BackColor = Color.FromArgb(193, 34, 57);
+            btnXacNhan.FlatAppearance.BorderSize = 0;
+            btnXacNhan.FlatStyle = FlatStyle.Flat;
+            btnXacNhan.ForeColor = Color.White;
             btnXacNhan.Location = new Point(378, 442);
             btnXacNhan.Name = "btnXacNhan";
-            btnXacNhan.Size = new Size(132, 33);
+            btnXacNhan.Size = new Size(132, 40);
             btnXacNhan.TabIndex = 9;
             btnXacNhan.Text = "Xác nhận ";
-            btnXacNhan.UseVisualStyleBackColor = true;
+            btnXacNhan.UseVisualStyleBackColor = false;
             btnXacNhan.Click += btnXacNhan_Click;
             // 
             // btnQuayLai
             // 
-            btnQuayLai.Location = new Point(223, 444);
+            btnQuayLai.BackColor = Color.FromArgb(27, 74, 64);
+            btnQuayLai.FlatAppearance.BorderSize = 0;
+            btnQuayLai.FlatStyle = FlatStyle.Flat;
+            btnQuayLai.ForeColor = Color.White;
+            btnQuayLai.Location = new Point(204, 442);
             btnQuayLai.Name = "btnQuayLai";
-            btnQuayLai.Size = new Size(132, 31);
+            btnQuayLai.Size = new Size(146, 40);
             btnQuayLai.TabIndex = 10;
             btnQuayLai.Text = "Quay lại";
-            btnQuayLai.UseVisualStyleBackColor = true;
+            btnQuayLai.UseVisualStyleBackColor = false;
             btnQuayLai.Click += btnQuayLai_Click;
             // 
             // lb3
@@ -151,6 +166,8 @@
             // 
             // pnlDoiMatKhau
             // 
+            pnlDoiMatKhau.BackColor = Color.FromArgb(48, 24, 32);
+            pnlDoiMatKhau.ForeColor = Color.FromArgb(255, 247, 232);
             pnlDoiMatKhau.Controls.Add(button1);
             pnlDoiMatKhau.Controls.Add(label3);
             pnlDoiMatKhau.Controls.Add(textBox1);
@@ -183,6 +200,8 @@
             // textBox1
             // 
             textBox1.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            textBox1.BackColor = Color.FromArgb(255, 248, 236);
+            textBox1.ForeColor = Color.FromArgb(47, 24, 29);
             textBox1.Location = new Point(204, 170);
             textBox1.Name = "textBox1";
             textBox1.Size = new Size(306, 27);
@@ -191,8 +210,10 @@
             // button1
             // 
             button1.AccessibleRole = AccessibleRole.Caret;
-            button1.BackColor = Color.Maroon;
-            button1.ForeColor = SystemColors.ButtonFace;
+            button1.BackColor = Color.FromArgb(21, 105, 82);
+            button1.FlatAppearance.BorderSize = 0;
+            button1.FlatStyle = FlatStyle.Flat;
+            button1.ForeColor = Color.White;
             button1.Location = new Point(516, 173);
             button1.Name = "button1";
             button1.Size = new Size(94, 29);
@@ -205,8 +226,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackgroundImage = (Image)resources.GetObject("$this.BackgroundImage");
-            BackgroundImageLayout = ImageLayout.None;
+            DoubleBuffered = true;
             ClientSize = new Size(744, 639);
             Controls.Add(pnlDoiMatKhau);
             Name = "frmDoiMatKhau";

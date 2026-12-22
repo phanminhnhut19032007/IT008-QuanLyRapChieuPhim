@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Cinema.GUI.Forms.SqlServer;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,12 +13,12 @@ namespace Cinema.Controls
         private int selectedTab = 1;
         private readonly Label lblDangChieu;
         private readonly Label lblSapChieu;
-        private readonly Panel indicator; // Thanh gạch chân màu vàng
+        private readonly Panel indicator; // Thanh gạch chân của tab đang chọn
         
         // Bảng màu lấy chuẩn theo ảnh mẫu Cinestar
-        private readonly Color ActiveBg = Color.FromArgb(44, 34, 85);     // Tím than đậm (#2C2255)
-        private readonly Color InactiveBg = Color.FromArgb(17, 23, 42);   // Xanh đen tối (#11172A)
-        private readonly Color ActiveText = Color.FromArgb(243, 234, 40); // Vàng tươi (#F3EA28)
+        private readonly Color ActiveBg = CinemaTheme.Selection;
+        private readonly Color InactiveBg = CinemaTheme.Background;
+        private readonly Color ActiveText = CinemaTheme.Accent;
         private readonly Color InactiveText = Color.White;
         public MovieTabBar()
         {
@@ -46,7 +47,7 @@ namespace Cinema.Controls
             {
                 Size = new Size(halfwidth , 4),
                 Location = new Point(0, Height - 4),
-                BackColor = ActiveText
+                BackColor = CinemaTheme.Accent
             };
             SelectTab(1);
             lblDangChieu.Click += LblDangChieu_Click;
@@ -75,7 +76,7 @@ namespace Cinema.Controls
             PositionIndicator();
             if(index_ == 1)
              {
-                lblDangChieu.BackColor = ActiveBg;    // Nền tím đậm cho tab đang chọn
+                lblDangChieu.BackColor = ActiveBg;    // Nền đỏ cho tab đang chọn
                 lblDangChieu.ForeColor = ActiveText;
                 lblSapChieu.BackColor = InactiveBg;   // Nền tối cho tab còn lại
                 lblSapChieu.ForeColor = InactiveText;

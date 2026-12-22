@@ -15,7 +15,8 @@ public sealed class frmBookingDetails : CinemaForm
     public frmBookingDetails(CinemaOrderDTO order) : this(new CinemaInvoiceDTO
     {
         PaymentMethod = "Tiền mặt", SeatTotal = order.SeatTotal, ServiceTotal = order.ServiceTotal,
-        Total = order.Total, Services = order.Services,
+        Total = order.Total, Services = order.Services, Discount = order.Discount,
+        PointsUsed = order.PointsUsed, PointsEarned = order.PointsEarned,
         Tickets = order.Seats.Select(s => new CinemaTicketDTO
         {
             Movie = order.Showtime.Movie, Room = order.Showtime.Room, Start = order.Showtime.Start,
@@ -49,8 +50,8 @@ public sealed class frmBookingDetails : CinemaForm
         var header = Columns(48, 52);
         header.Controls.Add(Line("CHI TIẾT ĐƠN ĐẶT VÉ", heading));
         header.Controls.Add(Line(paid ? "●  ĐÃ THANH TOÁN" : "●  CHỜ XÁC NHẬN",
-            bold, paid ? Color.MediumSpringGreen : BookingStyle.Yellow, true));
-        header.Controls.Add(Line(paid ? $"Mã hóa đơn   #{invoice.Id}" : "Mã hóa đơn sẽ có sau khi thanh toán", null, BookingStyle.Yellow));
+            bold, paid ? Color.MediumSpringGreen : CinemaTheme.Accent, true));
+        header.Controls.Add(Line(paid ? $"Mã hóa đơn   #{invoice.Id}" : "Mã hóa đơn sẽ có sau khi thanh toán", null, CinemaTheme.Accent));
         var customer = string.IsNullOrWhiteSpace(Session.TenDangNhap) ? "Khách hàng" : $"Khách hàng: {Session.TenDangNhap}";
         header.Controls.Add(Line(paid ? $"Ngày đặt: {invoice.CreatedAt:dd/MM/yyyy HH:mm}   |   {customer}" : customer, null, Muted, true));
         body.Controls.Add(header);
@@ -71,7 +72,7 @@ public sealed class frmBookingDetails : CinemaForm
             slot.BackColor = BookingStyle.Tile;
             slot.Controls.Add(Line("Thông tin suất chiếu", bold));
             var date = film.Start.ToString("HH:mm  •  dddd, dd/MM/yyyy", CultureInfo.GetCultureInfo("vi-VN"));
-            slot.Controls.Add(Line(date, bold, BookingStyle.Yellow));
+            slot.Controls.Add(Line(date, bold, CinemaTheme.Accent));
             slot.Controls.Add(Line("Phòng chiếu:  " + film.Room, bold));
             if (film.ShowtimeStatus.Length > 0) slot.Controls.Add(Line(film.ShowtimeStatus, null, Muted));
             banner.Controls.Add(slot);
@@ -102,9 +103,11 @@ public sealed class frmBookingDetails : CinemaForm
         bottom.Controls.Add(snacks);
         var totals = Stack();
         totals.Controls.Add(Sum("Vé & dịch vụ", invoice.SeatTotal + invoice.ServiceTotal));
-        totals.Controls.Add(Sum("Giảm giá", -invoice.Discount));
+        totals.Controls.Add(Sum(invoice.PointsUsed > 0 ? $"Đổi {invoice.PointsUsed} điểm" : "Giảm giá", -invoice.Discount));
         totals.Controls.Add(Sum("TỔNG TIỀN", invoice.Total, true));
         totals.Controls.Add(Line($"Phương thức:   {invoice.PaymentMethod}", null, Muted));
+        if (invoice.PointsEarned is int earned)
+            totals.Controls.Add(Line(paid ? $"Đã tích {earned} điểm" : $"Dự kiến tích {earned} điểm", null, Color.MediumSpringGreen));
         bottom.Controls.Add(totals);
         body.Controls.Add(bottom);
 
@@ -151,7 +154,7 @@ public sealed class frmBookingDetails : CinemaForm
         var row = Columns(46, 54);
         if (highlight) row.BackColor = BookingStyle.Tile;
         row.Controls.Add(Line(label, bold));
-        row.Controls.Add(Line(Amount(value), highlight ? heading : bold, highlight ? BookingStyle.Yellow : ForeColor, true));
+        row.Controls.Add(Line(Amount(value), highlight ? heading : bold, highlight ? CinemaTheme.Accent : ForeColor, true));
         return row;
     }
 
@@ -165,17 +168,42 @@ public sealed class frmBookingDetails : CinemaForm
             BorderStyle = BorderStyle.None, GridColor = Border, ColumnHeadersHeight = 34,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
             DefaultCellStyle = new() { BackColor = BookingStyle.Card, ForeColor = ForeColor, SelectionBackColor = BookingStyle.Tile,
-                SelectionForeColor = BookingStyle.Yellow, Padding = new Padding(5, 0, 5, 0) },
-            ColumnHeadersDefaultCellStyle = new() { BackColor = BookingStyle.Tile, ForeColor = Muted },
+                SelectionForeColor = CinemaTheme.Accent, Padding = new Padding(5, 0, 5, 0) },
+            ColumnHeadersDefaultCellStyle = new() { BackColor = Header, ForeColor = CinemaTheme.Text, Font = bold },
             SelectionMode = DataGridViewSelectionMode.FullRowSelect
         };
+        // Paint the fixed, non-sortable headings consistently when reopening an embedded invoice.
+        grid.CellPainting += (_, e) =>
+        {
+            if (e.RowIndex != -1 || e.ColumnIndex < 0) return;
+            e.Handled = true;
+            var style = e.CellStyle!;
+            using var fill = new SolidBrush(style.BackColor);
+            e.Graphics!.FillRectangle(fill, e.CellBounds);
+            var bounds = Rectangle.Inflate(e.CellBounds, -grid.LogicalToDeviceUnits(5), 0);
+            if (bounds.Width <= 0) return;
+            var align = e.ColumnIndex == names.Length - 1 ? TextFormatFlags.Right : TextFormatFlags.Left;
+            TextRenderer.DrawText(e.Graphics, e.FormattedValue?.ToString(), style.Font, bounds, style.ForeColor,
+                align | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping);
+        };
+
         void SizeRows()
         {
             grid.ColumnHeadersHeight = grid.LogicalToDeviceUnits(27);
             int height = grid.LogicalToDeviceUnits(25);
             foreach (DataGridViewRow row in grid.Rows) row.Height = height;
-            grid.Height = grid.ColumnHeadersHeight + Math.Min(count, 5) * height + 2;
+            FitGrid();
         }
+        void FitGrid()
+        {
+            int height = grid.LogicalToDeviceUnits(25);
+            // Share the extra height between seat and concession tables.
+            int extra = Math.Max(0, ClientSize.Height - LogicalToDeviceUnits(720));
+            int visibleRows = Math.Min(count, 5 + extra / (2 * height));
+            grid.Height = grid.ColumnHeadersHeight + visibleRows * height + 2;
+        }
+        if (count > 5) ClientSizeChanged += (_, _) => FitGrid();
         grid.HandleCreated += (_, _) => SizeRows();
         grid.DpiChangedAfterParent += (_, _) => SizeRows();
         grid.RowTemplate.Height = 30;

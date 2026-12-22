@@ -16,6 +16,7 @@ namespace QuanLyRapChieuPhim.GUI.auth
         public frmDangKy()
         {
             InitializeComponent();
+            Cinema.GUI.Forms.SqlServer.ChristmasArtwork.SetBackdrop(this, pnlDangKy);
             KhoiTaoGiaoDienDangKy();
             dtpNgaySinh.MaxDate = DateTime.Today;
             dtpNgaySinh.Checked = false;

@@ -104,11 +104,11 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             // btnThongKe
             // 
-            btnThongKe.BackColor = Color.FromArgb(243, 234, 40);
+            btnThongKe.BackColor = Color.FromArgb(193, 34, 57);
             btnThongKe.FlatAppearance.BorderSize = 0;
             btnThongKe.FlatStyle = FlatStyle.Flat;
             btnThongKe.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btnThongKe.ForeColor = Color.FromArgb(45, 22, 68);
+            btnThongKe.ForeColor = Color.White;
             btnThongKe.Location = new Point(1044, 27);
             btnThongKe.Name = "btnThongKe";
             btnThongKe.Size = new Size(190, 42);
@@ -198,7 +198,7 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             // pnlTongQuan
             // 
-            pnlTongQuan.BackColor = Color.FromArgb(18, 30, 70);
+            pnlTongQuan.BackColor = Color.FromArgb(28, 16, 22);
             pnlTongQuan.Controls.Add(tblKpi);
             pnlTongQuan.Dock = DockStyle.Top;
             pnlTongQuan.Location = new Point(0, 90);
@@ -224,7 +224,7 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             // pnlCardTongVe
             // 
-            pnlCardTongVe.BackColor = Color.FromArgb(118, 62, 160);
+            pnlCardTongVe.BackColor = Color.FromArgb(118, 24, 42);
             pnlCardTongVe.Controls.Add(lblTongVe);
             pnlCardTongVe.Controls.Add(lblTongVeTitle);
             pnlCardTongVe.Dock = DockStyle.Fill;
@@ -241,7 +241,7 @@ namespace QuanLyRapChieuPhim.GUI
             lblTongVe.AutoSize = true;
             lblTongVe.BackColor = Color.Transparent;
             lblTongVe.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblTongVe.ForeColor = Color.FromArgb(243, 234, 40);
+            lblTongVe.ForeColor = Color.FromArgb(255, 218, 143);
             lblTongVe.Location = new Point(20, 32);
             lblTongVe.Name = "lblTongVe";
             lblTongVe.Size = new Size(40, 46);
@@ -262,7 +262,7 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             // pnlCardDoanhThu
             // 
-            pnlCardDoanhThu.BackColor = Color.FromArgb(118, 62, 160);
+            pnlCardDoanhThu.BackColor = Color.FromArgb(118, 24, 42);
             pnlCardDoanhThu.Controls.Add(lblTongDoanhThu);
             pnlCardDoanhThu.Controls.Add(lblTongDoanhThuTitle);
             pnlCardDoanhThu.Location = new Point(639, 12);
@@ -278,7 +278,7 @@ namespace QuanLyRapChieuPhim.GUI
             lblTongDoanhThu.AutoSize = true;
             lblTongDoanhThu.BackColor = Color.Transparent;
             lblTongDoanhThu.Font = new Font("Segoe UI", 20F, FontStyle.Bold);
-            lblTongDoanhThu.ForeColor = Color.FromArgb(243, 234, 40);
+            lblTongDoanhThu.ForeColor = Color.FromArgb(255, 218, 143);
             lblTongDoanhThu.Location = new Point(20, 32);
             lblTongDoanhThu.Name = "lblTongDoanhThu";
             lblTongDoanhThu.Size = new Size(71, 46);
@@ -299,7 +299,7 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             // pnlMain
             // 
-            pnlMain.BackColor = Color.FromArgb(18, 30, 70);
+            pnlMain.BackColor = Color.FromArgb(28, 16, 22);
             pnlMain.Controls.Add(splitMain);
             pnlMain.Dock = DockStyle.Fill;
             pnlMain.Location = new Point(0, 200);
@@ -332,7 +332,7 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             // pnlChartCard
             // 
-            pnlChartCard.BackColor = Color.White;
+            pnlChartCard.BackColor = Color.FromArgb(48, 24, 32);
             pnlChartCard.Controls.Add(chartDoanhThu);
             pnlChartCard.Controls.Add(lblChartTitle);
             pnlChartCard.Dock = DockStyle.Fill;
@@ -342,24 +342,27 @@ namespace QuanLyRapChieuPhim.GUI
             pnlChartCard.Padding = new Padding(16, 12, 16, 16);
             pnlChartCard.Size = new Size(816, 437);
             pnlChartCard.TabIndex = 0;
-            pnlChartCard.Paint += pnlWhiteCard_Paint;
+            pnlChartCard.Paint += pnlCard_Paint;
             // 
             // chartDoanhThu
             // 
+            chartDoanhThu.BackColor = Color.FromArgb(48, 24, 32);
             chartDoanhThu.BorderlineDashStyle = ChartDashStyle.Solid;
             chartDoanhThu.BorderlineWidth = 0;
             chartDoanhThu.DataSource = null;
             chartArea1.AxisX.LabelStyle.Font = new Font("Segoe UI", 9F);
-            chartArea1.AxisX.LabelStyle.ForeColor = Color.FromArgb(90, 90, 105);
+            chartArea1.AxisX.LineColor = Color.FromArgb(157, 107, 92);
+            chartArea1.AxisX.LabelStyle.ForeColor = Color.FromArgb(229, 206, 197);
             chartArea1.AxisX.Interval = 1D;
             chartArea1.AxisX.MajorGrid.Enabled = false;
             chartArea1.AxisX.MajorTickMark.Enabled = false;
             chartArea1.AxisY.LabelStyle.Font = new Font("Segoe UI", 9F);
-            chartArea1.AxisY.LabelStyle.ForeColor = Color.FromArgb(90, 90, 105);
+            chartArea1.AxisY.LineColor = Color.FromArgb(157, 107, 92);
+            chartArea1.AxisY.LabelStyle.ForeColor = Color.FromArgb(229, 206, 197);
             chartArea1.AxisY.LabelStyle.Format = "N0";
             chartArea1.AxisY.MajorGrid.Enabled = false;
             chartArea1.AxisY.MajorTickMark.Enabled = false;
-            chartArea1.BackColor = Color.White;
+            chartArea1.BackColor = Color.FromArgb(41, 20, 28);
             chartArea1.Name = "ChartAreaDoanhThu";
             chartDoanhThu.ChartAreas.Add(chartArea1);
             chartDoanhThu.Dock = DockStyle.Fill;
@@ -367,7 +370,7 @@ namespace QuanLyRapChieuPhim.GUI
             chartDoanhThu.Name = "chartDoanhThu";
             series1.ChartArea = "ChartAreaDoanhThu";
             series1.ChartType = SeriesChartType.Column;
-            series1.Color = Color.FromArgb(52, 86, 175);
+            series1.Color = Color.FromArgb(241, 128, 102);
             series1.Name = "DoanhThu";
             series1.IsXValueIndexed = true;
             series1.XValueType = ChartValueType.Int32;
@@ -382,7 +385,7 @@ namespace QuanLyRapChieuPhim.GUI
             lblChartTitle.BackColor = Color.Transparent;
             lblChartTitle.Dock = DockStyle.Top;
             lblChartTitle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-            lblChartTitle.ForeColor = Color.FromArgb(45, 22, 68);
+            lblChartTitle.ForeColor = Color.FromArgb(255, 247, 232);
             lblChartTitle.Location = new Point(16, 12);
             lblChartTitle.Name = "lblChartTitle";
             lblChartTitle.Size = new Size(784, 34);
@@ -392,7 +395,7 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             // pnlTableCard
             // 
-            pnlTableCard.BackColor = Color.White;
+            pnlTableCard.BackColor = Color.FromArgb(48, 24, 32);
             pnlTableCard.Controls.Add(dgvThongKe);
             pnlTableCard.Controls.Add(lblTableTitle);
             pnlTableCard.Dock = DockStyle.Fill;
@@ -402,7 +405,7 @@ namespace QuanLyRapChieuPhim.GUI
             pnlTableCard.Padding = new Padding(16, 12, 16, 16);
             pnlTableCard.Size = new Size(383, 437);
             pnlTableCard.TabIndex = 0;
-            pnlTableCard.Paint += pnlWhiteCard_Paint;
+            pnlTableCard.Paint += pnlCard_Paint;
             // 
             // dgvThongKe
             // 
@@ -410,18 +413,18 @@ namespace QuanLyRapChieuPhim.GUI
             dgvThongKe.AllowUserToDeleteRows = false;
             dgvThongKe.AllowUserToResizeRows = false;
             dgvThongKe.AutoGenerateColumns = false;
-            dataGridViewCellStyle1.BackColor = Color.FromArgb(247, 246, 250);
+            dataGridViewCellStyle1.BackColor = Color.FromArgb(48, 24, 32);
             dgvThongKe.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
             dgvThongKe.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            dgvThongKe.BackgroundColor = Color.White;
+            dgvThongKe.BackgroundColor = Color.FromArgb(41, 20, 28);
             dgvThongKe.BorderStyle = BorderStyle.None;
             dgvThongKe.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             dgvThongKe.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             dataGridViewCellStyle2.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = Color.FromArgb(52, 86, 175);
+            dataGridViewCellStyle2.BackColor = Color.FromArgb(79, 34, 44);
             dataGridViewCellStyle2.Font = new Font("Segoe UI", 10F);
             dataGridViewCellStyle2.ForeColor = Color.White;
-            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(52, 86, 175);
+            dataGridViewCellStyle2.SelectionBackColor = Color.FromArgb(79, 34, 44);
             dataGridViewCellStyle2.SelectionForeColor = Color.White;
             dataGridViewCellStyle2.WrapMode = DataGridViewTriState.True;
             dgvThongKe.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle2;
@@ -429,16 +432,16 @@ namespace QuanLyRapChieuPhim.GUI
             dgvThongKe.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             dgvThongKe.Columns.AddRange(new DataGridViewColumn[] { colThoiGian, colSoVeBan, colDoanhThu });
             dataGridViewCellStyle3.Alignment = DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle3.BackColor = Color.White;
+            dataGridViewCellStyle3.BackColor = Color.FromArgb(41, 20, 28);
             dataGridViewCellStyle3.Font = new Font("Segoe UI", 10F);
-            dataGridViewCellStyle3.ForeColor = Color.FromArgb(45, 22, 68);
-            dataGridViewCellStyle3.SelectionBackColor = Color.FromArgb(118, 62, 160);
-            dataGridViewCellStyle3.SelectionForeColor = Color.FromArgb(243, 234, 40);
+            dataGridViewCellStyle3.ForeColor = Color.FromArgb(255, 247, 232);
+            dataGridViewCellStyle3.SelectionBackColor = Color.FromArgb(130, 31, 52);
+            dataGridViewCellStyle3.SelectionForeColor = Color.FromArgb(255, 247, 232);
             dataGridViewCellStyle3.WrapMode = DataGridViewTriState.False;
             dgvThongKe.DefaultCellStyle = dataGridViewCellStyle3;
             dgvThongKe.Dock = DockStyle.Fill;
             dgvThongKe.EnableHeadersVisualStyles = false;
-            dgvThongKe.GridColor = Color.FromArgb(230, 230, 238);
+            dgvThongKe.GridColor = Color.FromArgb(130, 82, 78);
             dgvThongKe.Location = new Point(16, 46);
             dgvThongKe.Name = "dgvThongKe";
             dgvThongKe.ReadOnly = true;
@@ -478,7 +481,7 @@ namespace QuanLyRapChieuPhim.GUI
             lblTableTitle.BackColor = Color.Transparent;
             lblTableTitle.Dock = DockStyle.Top;
             lblTableTitle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-            lblTableTitle.ForeColor = Color.FromArgb(45, 22, 68);
+            lblTableTitle.ForeColor = Color.FromArgb(255, 247, 232);
             lblTableTitle.Location = new Point(16, 12);
             lblTableTitle.Name = "lblTableTitle";
             lblTableTitle.Size = new Size(351, 34);
@@ -490,7 +493,7 @@ namespace QuanLyRapChieuPhim.GUI
             // 
             AutoScaleDimensions = new SizeF(9F, 23F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(18, 30, 70);
+            BackColor = Color.FromArgb(28, 16, 22);
             ClientSize = new Size(1262, 673);
             Controls.Add(pnlMain);
             Controls.Add(pnlTongQuan);

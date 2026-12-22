@@ -1,3 +1,5 @@
+#nullable enable annotations
+using Cinema.GUI.Forms.SqlServer;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -12,16 +14,14 @@ namespace QuanLyRapChieuPhim.GUI
     public partial class frmThongKe : Form
     {
         private readonly ThongKeBUS thongKeBUS = new ThongKeBUS();
-        private static readonly Color MauTimDam = Color.FromArgb(45, 22, 68);
-        private static readonly Color MauXanhDen = Color.FromArgb(18, 30, 70);
-        private static readonly Color MauTimSang = Color.FromArgb(118, 62, 160);
-        private static readonly Color MauXanhDuong = Color.FromArgb(52, 86, 175);
+        private static readonly Color MauNenDau = CinemaTheme.Card;
+        private static readonly Color MauNenCuoi = CinemaTheme.Background;
 
         public frmThongKe()
         {
             InitializeComponent();
-            dtpTuNgay.Value = new DateTime(DateTime.Today.Year, 1, 1);
-            dtpDenNgay.Value = DateTime.Today;
+            dtpTuNgay.Value = new DateTime(Cinema.BUS.SqlServer.CinemaClock.Today.Year, 1, 1);
+            dtpDenNgay.Value = Cinema.BUS.SqlServer.CinemaClock.Today;
             cboKieuThongKe.SelectedIndex = 0;
             btnThongKe.Click += btnThongKe_Click;
             chartDoanhThu.MouseClick += chartDoanhThu_MouseClick;
@@ -34,27 +34,32 @@ namespace QuanLyRapChieuPhim.GUI
             BatDoubleBuffer(splitMain);
             BatDoubleBuffer(pnlChartCard);
             BatDoubleBuffer(pnlTableCard);
-            HienThiThongKe();
+            Shown += async (_, _) => await HienThiThongKeAsync();
         }
 
-        private void btnThongKe_Click(object? sender, EventArgs e)
+        private async void btnThongKe_Click(object? sender, EventArgs e)
         {
-            HienThiThongKe();
+            await HienThiThongKeAsync();
         }
 
-        private void HienThiThongKe()
+        private int requestVersion;
+
+        private async Task HienThiThongKeAsync()
         {
+            int version = ++requestVersion;
+            btnThongKe.Enabled = chartDoanhThu.Enabled = false;
             try
             {
                 string kieuThongKe = cboKieuThongKe.SelectedItem?.ToString() ?? string.Empty;
-                List<ThongKeDoanhThuDTO> danhSachBieuDo = thongKeBUS.LayThongKeDoanhThu(
-                    dtpTuNgay.Value,
-                    dtpDenNgay.Value,
-                    kieuThongKe);
-                List<ThongKeDoanhThuDTO> danhSachChiTietTheoNgay = thongKeBUS.LayThongKeDoanhThu(
-                    dtpTuNgay.Value,
-                    dtpDenNgay.Value,
-                    "Theo ngày");
+                var from = dtpTuNgay.Value;
+                var to = dtpDenNgay.Value;
+                var (danhSachBieuDo, danhSachChiTietTheoNgay) = await Task.Run(() =>
+                {
+                    var daily = thongKeBUS.LayThongKeDoanhThu(from, to, "Theo ngày");
+                    var chart = kieuThongKe == "Theo ngày" ? daily : thongKeBUS.LayThongKeDoanhThu(from, to, kieuThongKe);
+                    return (chart, daily);
+                });
+                if (IsDisposed || Disposing || version != requestVersion) return;
 
                 HienThiBangChiTietTheoNgay(danhSachChiTietTheoNgay, "CHI TIẾT DOANH THU THEO NGÀY");
                 lblTongVe.Text = danhSachChiTietTheoNgay.Sum(item => item.SoVeBan).ToString("N0", CultureInfo.CurrentCulture);
@@ -73,11 +78,17 @@ namespace QuanLyRapChieuPhim.GUI
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Không thể tải thống kê doanh thu: " + ex.Message, "Lỗi thống kê", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!IsDisposed && !Disposing && version == requestVersion)
+                    MessageBox.Show("Không thể tải thống kê doanh thu: " + ex.Message, "Lỗi thống kê", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (!IsDisposed && !Disposing && version == requestVersion)
+                    btnThongKe.Enabled = chartDoanhThu.Enabled = true;
             }
         }
 
-        private void chartDoanhThu_MouseClick(object? sender, MouseEventArgs e)
+        private async void chartDoanhThu_MouseClick(object? sender, MouseEventArgs e)
         {
             HitTestResult hit = chartDoanhThu.HitTest(e.X, e.Y);
             if (hit.ChartElementType != ChartElementType.DataPoint ||
@@ -113,14 +124,17 @@ namespace QuanLyRapChieuPhim.GUI
             if (tuNgay > denNgay)
                 return;
 
+            int version = ++requestVersion;
             try
             {
-                List<ThongKeDoanhThuDTO> danhSachTheoNgay = thongKeBUS.LayThongKeDoanhThu(tuNgay, denNgay, "Theo ngày");
+                var danhSachTheoNgay = await Task.Run(() => thongKeBUS.LayThongKeDoanhThu(tuNgay, denNgay, "Theo ngày"));
+                if (IsDisposed || Disposing || version != requestVersion) return;
                 HienThiBangChiTietTheoNgay(danhSachTheoNgay, $"CHI TIẾT DOANH THU THEO NGÀY - {nhanKy}");
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Không thể tải chi tiết doanh thu theo ngày: " + ex.Message, "Lỗi thống kê", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!IsDisposed && !Disposing && version == requestVersion)
+                    MessageBox.Show("Không thể tải chi tiết doanh thu theo ngày: " + ex.Message, "Lỗi thống kê", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -145,7 +159,7 @@ namespace QuanLyRapChieuPhim.GUI
                 return;
 
             using LinearGradientBrush brush = new LinearGradientBrush(
-                bounds, MauTimDam, MauXanhDen, 45F);
+                bounds, MauNenDau, MauNenCuoi, 45F);
             e.Graphics.FillRectangle(brush, e.ClipRectangle);
         }
 
@@ -154,7 +168,7 @@ namespace QuanLyRapChieuPhim.GUI
             
         }
 
-        private void pnlWhiteCard_Paint(object? sender, PaintEventArgs e)
+        private void pnlCard_Paint(object? sender, PaintEventArgs e)
         {
             if (sender is not Panel panel)
                 return;
@@ -166,7 +180,7 @@ namespace QuanLyRapChieuPhim.GUI
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             using GraphicsPath path = TaoDuongBoGoc(bounds, 14);
             CapNhatVungBoGoc(panel, path);
-            using SolidBrush brush = new SolidBrush(Color.White);
+            using SolidBrush brush = new SolidBrush(panel.BackColor);
             e.Graphics.FillPath(brush, path);
         }
 

@@ -13,6 +13,7 @@ namespace QuanLyRapChieuPhim.GUI
         public frmDangNhap()
         {
             InitializeComponent();
+            Cinema.GUI.Forms.SqlServer.ChristmasArtwork.SetBackdrop(this, pblDangNhap);
             KhoiTaoGiaoDienDangNhap();
 
             // Gán phím Enter cho nút Đăng nhập và ESC cho nút Hủy/Thoát
@@ -38,14 +39,14 @@ namespace QuanLyRapChieuPhim.GUI
                 effuiux.BoGocControl(pblDangNhap, 24);
             }
 
-            // Cắt tròn khung PictureBox chứa GIF và vẽ viền đỏ
+            // Cắt tròn khung ảnh động và vẽ viền vàng.
             if (picGif != null)
             {
                 picGif.SizeMode = PictureBoxSizeMode.StretchImage;
                 effuiux.BoTronControl(picGif);
                 picGif.Paint += (s, e) =>
                 {
-                    effuiux.VeVienTron(e.Graphics, picGif.Width, picGif.Height, Color.FromArgb(220, 53, 69), 2f);
+                    effuiux.VeVienTron(e.Graphics, picGif.Width, picGif.Height, Cinema.GUI.Forms.SqlServer.CinemaTheme.Accent, 2f);
                 };
             }
             if (tb1 != null)

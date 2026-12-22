@@ -7,6 +7,6 @@ public sealed class ShowtimeBUS
 {
     private readonly ShowtimeDAL _dal = new ShowtimeDAL();
 
-    public List<Showtime> GetShowtimesByMovie(string maPhim)
-        => _dal.GetShowtimesByMovie(maPhim);
+    public Task<List<Showtime>> GetHomeShowtimesAsync(CancellationToken cancellation)
+        => _dal.GetHomeShowtimesAsync(cancellation);
 }

@@ -1,3 +1,4 @@
+using Cinema.BUS.Imaging;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 
@@ -24,18 +25,23 @@ internal static class SnackImages
         return stream is null ? null : Read(stream, size);
     }
 
-    internal static Bitmap? LoadLocal(string? path, int size = 128)
+    private static Bitmap? LoadLocal(string? path, int size)
     {
-        if (string.IsNullOrWhiteSpace(path) || path.StartsWith(@"\\", StringComparison.Ordinal))
-            return null;
-
+        if (string.IsNullOrWhiteSpace(path)) return null;
         try
         {
-            var absolute = Path.GetFullPath(path, AppContext.BaseDirectory);
+            string? absolute = ImageStorage.Resolve(ImageFolder.Snacks, path);
+            if (absolute == null)
+            {
+                // Existing snack records may point at an original local file.
+                if (path.StartsWith(@"\\") || path.StartsWith("//") || path.StartsWith("Snacks/") ||
+                    path.Replace('\\', '/').Split('/').Contains("..")) return null;
+                absolute = Path.GetFullPath(path, AppContext.BaseDirectory);
+            }
             using var stream = File.OpenRead(absolute);
             return Read(stream, size);
         }
-        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException
             or NotSupportedException or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
         {
             return null;

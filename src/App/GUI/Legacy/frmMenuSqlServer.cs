@@ -52,7 +52,7 @@ public sealed partial class frmMenuSqlServer : CinemaForm
               () => ShowPage(new Cinema.MovieManagerForm(_session)));
 
             ThemNutMenu(flpKhachHang, "Hồ sơ cá nhân",
-                async () => await frmLichSuVe.ShowProfileAsync(this));
+                async () => await frmTaiKhoan.ShowProfileAsync(this, _session.Booking));
         }
     }
     private void MoDanhSachPhim()

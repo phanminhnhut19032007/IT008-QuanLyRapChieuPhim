@@ -1,4 +1,5 @@
 ﻿
+using Cinema.GUI.Forms.SqlServer;
 using Cinema.FuntionHelper;
 using QuanLyRapChieuPhim.DTO;
 using System;
@@ -19,7 +20,7 @@ namespace Cinema.Controls
         Panel line = new Panel
         {
             Bounds = new Rectangle(90, 100, 1080, 1),
-            BackColor = Color.FromArgb(220, 224, 230)
+            BackColor = CinemaTheme.Border
         };
 
         private readonly ContextMenuStrip _userMenu =
@@ -73,49 +74,37 @@ namespace Cinema.Controls
                 {
                     Text = "Cinema",
                     Bounds = new Rectangle(20, 8, 150, 48),
-                    ForeColor = Color.FromArgb(255, 120, 0),
+                    ForeColor = CinemaTheme.Accent,
                     Font = new Font(
                         "Segoe UI", 18f, FontStyle.Bold),
                     TextAlign = ContentAlignment.MiddleLeft
                 };
             }
 
-            // Hình nền Header
-            string bgPath =
-                ImageHelper.ResPath("header_bg.png");
+            pnlTop.BackColor = CinemaTheme.PanelDark;
 
-            if (File.Exists(bgPath))
+            // Dùng biểu tượng tài khoản cùng màu với thanh điều hướng.
+            logoDangNhap.Paint += (_, e) =>
             {
-                pnlTop.BackgroundImage =
-                    Image.FromFile(bgPath);
+                using var icon = new Font("Segoe MDL2 Assets", 18F);
+                TextRenderer.DrawText(e.Graphics, "\uE77B", icon, logoDangNhap.ClientRectangle,
+                    CinemaTheme.Accent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            };
 
-                pnlTop.BackgroundImageLayout =
-                    ImageLayout.Stretch;
-            }
-
-            // Hình ảnh tài khoản
-            string dangNhapPath =
-                ImageHelper.ResPath("login2.png");
-
-            if (File.Exists(dangNhapPath))
-            {
-                logoDangNhap.Image =
-                    Image.FromFile(dangNhapPath);
-            }
 
             logo.Cursor = Cursors.Hand;
 
             // Tạo nút đặt vé
             btnBook = Make_Button(
                 "🎫 Đặt vé ngay",
-                Color.FromArgb(255, 120, 0),
+                CinemaTheme.Primary,
                 Color.White,
                 new Rectangle(200, 25, 140, 45));
 
             // Tạo nút xem lịch sử vé
             btnLichSuVe = Make_Button(
                 "🍿 Xem lịch sử vé",
-                Color.DarkViolet,
+                CinemaTheme.Raised,
                 Color.White,
                 new Rectangle(350, 25, 160, 45));
 
@@ -167,6 +156,8 @@ namespace Cinema.Controls
             }
 
             // Thêm các thành phần vào Header
+            if (logo is PictureBox brand)
+                brand.Disposed += (_, _) => brand.Image?.Dispose();
             pnlTop.Controls.Add(logo);
             pnlTop.Controls.Add(btnBook);
             pnlTop.Controls.Add(btnLichSuVe);
@@ -191,12 +182,15 @@ namespace Cinema.Controls
             btnUser.Left = width - btnUser.Width - 5;
             logoDangNhap.Left = btnUser.Left - 40;
             int end = logoDangNhap.Left - 10;
-            int actionsWidth = Math.Min(end - 250, Math.Max(330, btnBook.PreferredSize.Width + btnLichSuVe.PreferredSize.Width + 26));
+            // Measure the captions, not the button widths left by the previous layout.
+            int book = TextRenderer.MeasureText(btnBook.Text, btnBook.Font).Width + 24;
+            int history = TextRenderer.MeasureText(btnLichSuVe.Text, btnLichSuVe.Font).Width + 24;
+            int actionsWidth = Math.Min(end - 250, Math.Max(330, book + history + 10));
             btnBook.Left = Math.Clamp((width - actionsWidth) / 2 - 175, 120, 200);
-            btnBook.Width = (actionsWidth - 10) * 47 / 100;
+            btnBook.Width = (actionsWidth - 10) * book / (book + history);
             btnLichSuVe.Left = btnBook.Right + 10;
             btnLichSuVe.Width = actionsWidth - 10 - btnBook.Width;
-            int searchWidth = Math.Clamp(end - btnLichSuVe.Right - 10, 100, 340);
+            int searchWidth = Math.Clamp(end - btnLichSuVe.Right - 20, 100, Math.Clamp(width / 3, 340, 620));
             txtSearch.SetBounds(end - searchWidth, txtSearch.Top, searchWidth, txtSearch.Height);
         }
 
@@ -207,7 +201,7 @@ namespace Cinema.Controls
             _userMenu.ShowImageMargin = false;
 
             _userMenu.BackColor =
-                Color.FromArgb(28, 34, 62);
+                CinemaTheme.Surface;
 
             _userMenu.ForeColor = Color.White;
 
@@ -235,7 +229,7 @@ namespace Cinema.Controls
                     Padding = new Padding(12, 8, 16, 8),
 
                     ForeColor =
-                        Color.FromArgb(255, 110, 110)
+                        CinemaTheme.Accent
                 };
 
             itemLogout.Click += (s, e) =>
@@ -286,8 +280,8 @@ namespace Cinema.Controls
                     Point.Empty, e.Item.Size);
 
                 Color bg = e.Item.Selected
-                    ? Color.FromArgb(44, 34, 85)
-                    : Color.FromArgb(28, 34, 62);
+                    ? CinemaTheme.Hover
+                    : CinemaTheme.Surface;
 
                 using var brush = new SolidBrush(bg);
 
@@ -300,13 +294,13 @@ namespace Cinema.Controls
             : ProfessionalColorTable
         {
             public override Color ToolStripDropDownBackground
-                => Color.FromArgb(28, 34, 62);
+                => CinemaTheme.Surface;
 
             public override Color MenuBorder
-                => Color.FromArgb(243, 234, 40);
+                => CinemaTheme.Accent;
 
             public override Color SeparatorDark
-                => Color.FromArgb(60, 70, 110);
+                => CinemaTheme.Border;
 
             public override Color SeparatorLight
                 => Color.Transparent;

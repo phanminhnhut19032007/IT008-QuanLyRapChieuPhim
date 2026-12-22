@@ -16,13 +16,18 @@ namespace Cinema
     {
         private readonly CinemaSession _session;
 
-        public static Color Navy = Color.FromArgb(26, 26, 78);
-        public static Color Orange = Color.FromArgb(255, 120, 0);
+        public static Color Navy = CinemaTheme.Background;
+        public static Color Orange = CinemaTheme.Primary;
         public static Color Bg = Color.FromArgb(245, 245, 245);
-        public static Color RedPrimary = Color.FromArgb(198, 40, 40);
+        public static Color RedPrimary = CinemaTheme.Primary;
 
-        private List<Movie> showingMovies;
-        private List<Movie> upcomingMovies;
+        private List<Movie> showingMovies = [];
+        private List<Movie> upcomingMovies = [];
+        private ILookup<string, Showtime> schedules = Array.Empty<Showtime>().ToLookup(s => s.MaPhim);
+        private readonly Func<CancellationToken, Task<List<Showtime>>> loadSchedules;
+        private readonly CancellationTokenSource lifetime = new();
+        private readonly System.Windows.Forms.Timer searchDelay = new() { Interval = 300 };
+        private int scheduleVersion;
 
         // Lưu trạng thái tab hiện tại
         private bool _isUpcoming = false;
@@ -30,10 +35,9 @@ namespace Cinema
         // Vùng chứa nội dung trang chủ
         DoubleBufferedFlowPanel flowpage = new DoubleBufferedFlowPanel
         {
-            Padding = new Padding(80, 0, 0, 0),
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
-            BackColor = Color.FromArgb(26, 26, 78),
+            BackColor = CinemaTheme.Background,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Margin = Padding.Empty
@@ -42,12 +46,10 @@ namespace Cinema
         // Vùng chứa danh sách phim
         DoubleBufferedFlowPanel flowMovies = new DoubleBufferedFlowPanel
         {
-            MinimumSize = new Size(1080, 0),
-            MaximumSize = new Size(1080, 0),
             Margin = Padding.Empty,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = true,
-            BackColor = Color.FromArgb(44, 34, 85),
+            BackColor = CinemaTheme.Card,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = Padding.Empty
@@ -58,29 +60,40 @@ namespace Cinema
         {
             Dock = DockStyle.Fill,
             AutoScroll = true,
-            BackColor = Color.FromArgb(26, 26, 78)
+            BackColor = CinemaTheme.Background
         };
 
-        CinemaBanner Banner =
-            new CinemaBanner("Cinema", "banner.jpeg");
+        readonly CinemaBanner Banner = new();
 
         Header header = new Header();
 
         Panel line = new Panel
         {
             Size = new Size(1080, 1),
-            BackColor = Color.FromArgb(220, 224, 230),
+            BackColor = CinemaTheme.Border,
             Margin = Padding.Empty
         };
 
         MovieTabBar MovieTabBar_ = new MovieTabBar();
 
         // Khởi tạo trang chủ khách hàng
-        internal MainForm(CinemaSession session) : this(session, new MovieBUS().GetMovies) { }
+        internal MainForm(CinemaSession session) : this(session,
+            token => new MovieBUS().SearchMoviesAsync("", null, token),
+            new ShowtimeBUS().GetHomeShowtimesAsync) { }
 
-        private MainForm(CinemaSession session, Func<string, List<Movie>> getMovies)
+        private MainForm(CinemaSession session, Func<CancellationToken, Task<List<Movie>>> getMovies,
+            Func<CancellationToken, Task<List<Showtime>>> getSchedules)
         {
             _session = session;
+            loadSchedules = getSchedules;
+            Shown += async (_, _) => await LoadHomeAsync(getMovies);
+            Disposed += (_, _) =>
+            {
+                if (lifetime.IsCancellationRequested) return;
+                searchDelay.Dispose();
+                lifetime.Cancel();
+                lifetime.Dispose();
+            };
 
             AutoScaleMode = AutoScaleMode.None;
             ClientSize = new Size(1280, 720);
@@ -104,15 +117,11 @@ namespace Cinema
 
             header.Margin = MovieTabBar_.Margin = Padding.Empty;
             Controls.Add(pnlScroll);
+            pnlScroll.SizeChanged += LayoutMovies;
+            DpiChanged += (_, _) => LayoutMovies(this, EventArgs.Empty);
+            LayoutMovies(this, EventArgs.Empty);
 
             this.ActiveControl = pnlScroll;
-
-            // Lấy danh sách phim từ CinemaDB
-            showingMovies = getMovies("Đang chiếu");
-            upcomingMovies = getMovies("Sắp chiếu");
-
-            // Mặc định hiển thị phim đang chiếu
-            LoadMovie(showingMovies, false);
 
             // Kết nối sự kiện chuyển tab
             MovieTabBar_.TabChanged += MovieTabBar_TabChanged;
@@ -120,10 +129,12 @@ namespace Cinema
             // Kết nối chức năng tìm kiếm phim
             header.txtSearch.Placeholder = "🔍 Tìm kiếm phim...";
 
-            header.txtSearch.InnerTextBox.TextChanged += (s, e) =>
+            header.txtSearch.InnerTextBox.TextChanged += (_, _) =>
             {
-                TimKiemPhim();
+                searchDelay.Stop();
+                searchDelay.Start();
             };
+            searchDelay.Tick += (_, _) => TimKiemPhim();
             // Nút đặt vé ngay
             header.BookClicked += async (s, e) =>
             {
@@ -134,21 +145,101 @@ namespace Cinema
                 await frm.ShowInsideAsync(this);
                 if (IsDisposed) return;
 
-                foreach (var card in flowMovies.Controls.OfType<MovieCard>())
-                    card.LoadSchedules();
+                await RefreshSchedulesAsync();
             };
 
             // Nút xem lịch sử vé
             header.HistoryClicked += async (_, _) => await MoLichSuVe();
 
             // Nút thông tin cá nhân
-            header.ProfileClicked += async (_, _) => await frmLichSuVe.ShowProfileAsync(this);
+            header.ProfileClicked += async (_, _) => await frmTaiKhoan.ShowProfileAsync(this, _session.Booking);
 
             // Nút đăng xuất
             header.LogoutClicked += (s, e) =>
             {
                 DangXuat();
             };
+        }
+
+        private async Task LoadHomeAsync(Func<CancellationToken, Task<List<Movie>>> getMovies)
+        {
+            try
+            {
+                var movies = await getMovies(lifetime.Token);
+                if (IsDisposed || Disposing) return;
+                showingMovies = movies.Where(m => m.status == "Đang chiếu").ToList();
+                upcomingMovies = movies.Where(m => m.status == "Sắp chiếu").ToList();
+                await RefreshSchedulesAsync();
+                if (!IsDisposed && !Disposing) TimKiemPhim();
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed && !Disposing)
+                    MessageBox.Show(this, ex.Message, "Không thể tải danh sách phim");
+            }
+        }
+
+        private async Task RefreshSchedulesAsync()
+        {
+            if (showingMovies.Count == 0 || IsDisposed || Disposing) return;
+            int version = ++scheduleVersion;
+            try
+            {
+                var rows = await loadSchedules(lifetime.Token);
+                if (IsDisposed || Disposing || version != scheduleVersion) return;
+                schedules = rows.ToLookup(s => s.MaPhim);
+                foreach (var card in flowMovies.Controls.OfType<MovieCard>())
+                    card.LoadSchedules(schedules[card.movie.id].ToList());
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed && !Disposing && version == scheduleVersion)
+                    MessageBox.Show(this, ex.Message, "Không thể tải lịch chiếu");
+            }
+        }
+
+        private int columns = 1;
+        private int cardWidth;
+        private int gap;
+
+        private void LayoutMovies(object sender, EventArgs e)
+        {
+            // Reserve space for the vertical scrollbar even when the current search has few results.
+            int available = pnlScroll.Width - SystemInformation.VerticalScrollBarWidth;
+            if (available <= 0) return;
+            gap = LogicalToDeviceUnits(20);
+            int width = Math.Clamp(available - 2 * gap, 810, LogicalToDeviceUnits(2440));
+            columns = Math.Max(1, (width + gap) / (Math.Max(485, LogicalToDeviceUnits(400)) + gap));
+            cardWidth = (width + gap) / columns - gap;
+            width = (cardWidth + gap) * columns - gap;
+
+            pnlScroll.SuspendLayout();
+            flowpage.SuspendLayout();
+            flowMovies.SuspendLayout();
+            try
+            {
+                flowpage.Padding = new Padding(Math.Max(0, (available - width) / 2), 0, 0, 0);
+                header.Width = Banner.Width = line.Width = MovieTabBar_.Width = width;
+                flowMovies.MinimumSize = Size.Empty;
+                flowMovies.MaximumSize = new Size(width, 0);
+                flowMovies.MinimumSize = new Size(width, 0);
+                for (int i = 0; i < flowMovies.Controls.Count; i++)
+                    if (flowMovies.Controls[i] is MovieCard card)
+                        FitCard(card, i);
+            }
+            finally
+            {
+                flowMovies.ResumeLayout(true);
+                flowpage.ResumeLayout(true);
+                pnlScroll.ResumeLayout(true);
+                pnlScroll.PerformLayout();
+            }
+        }
+
+        private void FitCard(MovieCard card, int index)
+        {
+            card.Margin = new Padding(0, 0, (index + 1) % columns == 0 ? 0 : gap, gap);
+            card.Width = cardWidth;
         }
 
         private async Task MoLichSuVe()
@@ -170,24 +261,23 @@ namespace Cinema
             string tuKhoa = null;
 
             // Đặt vé
-            detailHeader.BookClicked += (_, _) => detail.DialogResult = DialogResult.Yes;
+            detailHeader.BookClicked += (_, _) => detail.Finish(DialogResult.Yes);
 
             // Xem lịch sử vé
             bool openHistory = false;
             detailHeader.HistoryClicked += (_, _) =>
             {
                 openHistory = true;
-                detail.Close();
+                detail.Finish(DialogResult.Cancel);
             };
 
             // Thông tin cá nhân
-            detailHeader.ProfileClicked += async (_, _) => await frmLichSuVe.ShowProfileAsync(detail);
+            detailHeader.ProfileClicked += async (_, _) => await frmTaiKhoan.ShowProfileAsync(this, _session.Booking);
 
             // Đăng xuất
             detailHeader.LogoutClicked += (s, e) =>
             {
-                detail.DialogResult = DialogResult.Retry;
-                detail.Close();
+                detail.Finish(DialogResult.Retry);
             };
 
             // Tìm kiếm phim bằng phím Enter
@@ -202,13 +292,13 @@ namespace Cinema
 
                     tuKhoa = detailHeader.txtSearch.SearchText;
 
-                    detail.DialogResult = DialogResult.OK;
-                    detail.Close();
+                    detail.Finish(DialogResult.OK);
                 }
             };
 
             // Mở chi tiết phim
-            var result = detail.ShowDialog(this);
+            var result = await detail.ShowInsideAsync(this);
+            if (IsDisposed) return;
 
             if (openHistory)
             {
@@ -237,11 +327,7 @@ namespace Cinema
                 header.txtSearch.InnerTextBox.Text = tuKhoa;
             }
 
-            // Cập nhật lại lịch chiếu
-            foreach (var card in flowMovies.Controls.OfType<MovieCard>())
-            {
-                card.LoadSchedules();
-            }
+            await RefreshSchedulesAsync();
         }
 
 
@@ -259,6 +345,7 @@ namespace Cinema
         // Tìm kiếm phim theo tên, mã hoặc thể loại
         private void TimKiemPhim()
         {
+            searchDelay.Stop();
             string keyword = header.txtSearch.SearchText;
 
             var movies = _isUpcoming
@@ -321,21 +408,17 @@ namespace Cinema
                 // Tạo MovieCard cho từng phim
                 for (int i = 0; i < movies.Count; i++)
                 {
-                    var card = new MovieCard(
-                        movies[i], isUpcoming);
+                    var card = new MovieCard(movies[i], isUpcoming, schedules[movies[i].id].ToList());
                     card.DetailRequested += MoChiTietPhim;
 
                     // Khi khách hàng chọn giờ chiếu
                     card.ShowtimeSelected += async (s, st) =>
                     {
                         await MoDatVe(st);
-                        if (card.IsDisposed) return;
-
-                        // Tải lại lịch chiếu sau khi đặt vé
-                        card.LoadSchedules();
+                        await RefreshSchedulesAsync();
                     };
 
-                    card.Margin = new Padding(0, 0, i % 2 == 0 ? 24 : 0, 28);
+                    FitCard(card, i);
 
                     flowMovies.Controls.Add(card);
                 }

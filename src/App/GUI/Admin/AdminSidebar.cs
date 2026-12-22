@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Cinema.GUI.Forms.SqlServer;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
@@ -7,10 +8,10 @@ namespace Cinema.Controls
 {
     public class AdminSidebar : Panel
     {
-        private static readonly Color SidebarBg = Color.FromArgb(22, 29, 54);
-        private static readonly Color ItemHoverBg = Color.FromArgb(36, 45, 82);
-        private static readonly Color ItemActiveBg = Color.FromArgb(44, 34, 85);
-        private static readonly Color AccentYellow = Color.FromArgb(243, 234, 40);
+        private static readonly Color SidebarBg = CinemaTheme.PanelDark;
+        private static readonly Color ItemHoverBg = CinemaTheme.Raised;
+        private static readonly Color ItemActiveBg = CinemaTheme.Selection;
+        private static readonly Color Accent = CinemaTheme.Accent;
 
         private const int ExpandedWidth = 220;
         private const int CollapsedWidth = 64;
@@ -43,13 +44,13 @@ namespace Cinema.Controls
         {
             _pnlTop.Dock = DockStyle.Top;
             _pnlTop.Height = 56;
-            _pnlTop.BackColor = Color.FromArgb(17, 23, 42);
+            _pnlTop.BackColor = CinemaTheme.Header;
 
             _btnToggle.Text = "☰";
             _btnToggle.Bounds = new Rectangle(12, 11, 40, 34);
             _btnToggle.FlatStyle = FlatStyle.Flat;
             _btnToggle.BackColor = Color.Transparent;
-            _btnToggle.ForeColor = AccentYellow;
+            _btnToggle.ForeColor = Accent;
             _btnToggle.Font = new Font("Segoe UI", 13f, FontStyle.Bold);
             _btnToggle.Cursor = Cursors.Hand;
             _btnToggle.FlatAppearance.BorderSize = 0;
@@ -57,7 +58,7 @@ namespace Cinema.Controls
 
             _lblAdminTitle.Text = "ADMIN PANEL";
             _lblAdminTitle.Bounds = new Rectangle(58, 15, 150, 26);
-            _lblAdminTitle.ForeColor = AccentYellow;
+            _lblAdminTitle.ForeColor = Accent;
             _lblAdminTitle.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
             _lblAdminTitle.TextAlign = ContentAlignment.MiddleLeft;
 
@@ -66,7 +67,7 @@ namespace Cinema.Controls
             {
                 Dock = DockStyle.Right,
                 Width = 1,
-                BackColor = Color.FromArgb(45, 55, 90)
+                BackColor = CinemaTheme.Border
             };
 
             _pnlTop.Controls.Add(_btnToggle);
@@ -82,6 +83,8 @@ namespace Cinema.Controls
             _flowMenu.WrapContents = false;
             _flowMenu.BackColor = SidebarBg;
             _flowMenu.Padding = new Padding(0, 12, 0, 12);
+            _flowMenu.Resize += (_, _) => _flowMenu.Invalidate();
+            _flowMenu.Paint += PaintWinterScene;
 
             // Danh sách các tab quản lý dành cho Admin
             AddMenuItem("MOVIES", "🎬", "Quản lý phim");
@@ -94,6 +97,16 @@ namespace Cinema.Controls
             _flowMenu.BringToFront();
 
             SetActiveItem("MOVIES");
+        }
+
+        private void PaintWinterScene(object sender, PaintEventArgs e)
+        {
+            if (!_isExpanded || _menuItems.Count == 0) return;
+            int width = _flowMenu.ClientSize.Width;
+            int height = width * 5 / 8;
+            int top = _flowMenu.ClientSize.Height - height;
+            if (top < _menuItems[^1].Btn.Parent.Bottom + _flowMenu.Padding.Bottom) return;
+            ChristmasArtwork.Draw(e.Graphics, new Rectangle(0, top, width, height), ChristmasArtwork.Layout.Sidebar);
         }
 
         private void AddMenuItem(string key, string icon, string label)
@@ -122,7 +135,7 @@ namespace Cinema.Controls
                 Padding = new Padding(12, 0, 0, 0),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = SidebarBg,
-                ForeColor = Color.FromArgb(215, 220, 235),
+                ForeColor = CinemaTheme.Muted,
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
@@ -159,8 +172,8 @@ namespace Cinema.Controls
             {
                 bool isActive = item.Key == key;
                 item.Btn.BackColor = isActive ? ItemActiveBg : SidebarBg;
-                item.Btn.ForeColor = isActive ? AccentYellow : Color.FromArgb(215, 220, 235);
-                item.Indicator.BackColor = isActive ? AccentYellow : Color.Transparent;
+                item.Btn.ForeColor = isActive ? Accent : CinemaTheme.Muted;
+                item.Indicator.BackColor = isActive ? Accent : Color.Transparent;
             }
         }
 
@@ -183,6 +196,7 @@ namespace Cinema.Controls
             }
 
             ResumeLayout(true);
+            _flowMenu.Invalidate();
         }
     }
 }

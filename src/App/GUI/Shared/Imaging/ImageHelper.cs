@@ -1,11 +1,6 @@
-﻿using System;
-using System.CodeDom;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Threading.Tasks;
+﻿#nullable enable annotations
+using Cinema.BUS.Imaging;
+using System.Drawing.Imaging;
 
 namespace Cinema.FuntionHelper
 {
@@ -25,6 +20,59 @@ namespace Cinema.FuntionHelper
             
             return link;
         }
+        // Keep a validated copy in memory until the user actually saves the record.
+        public static ImageUpload SelectImage(string path, out Bitmap preview)
+        {
+            try
+            {
+                byte[] data = File.ReadAllBytes(path);
+                using var stream = new MemoryStream(data);
+                using var image = Image.FromStream(stream, false, true);
+                var format = image.RawFormat;
+                string extension = format.Equals(ImageFormat.Jpeg) ? ".jpg"
+                    : format.Equals(ImageFormat.Png) ? ".png"
+                    : format.Equals(ImageFormat.Gif) ? ".gif"
+                    : format.Equals(ImageFormat.Bmp) ? ".bmp"
+                    : Path.GetExtension(path).Equals(".webp", StringComparison.OrdinalIgnoreCase) ? ".webp"
+                    : throw new ArgumentException("Định dạng ảnh không được hỗ trợ.");
+                preview = Resize(image, 720);
+                return new ImageUpload(extension, data);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+                or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+            {
+                throw new ArgumentException("Không thể đọc ảnh. Vui lòng chọn lại tệp ảnh hợp lệ.", e);
+            }
+        }
+
+        public static Bitmap? LoadPoster(string? reference, int maxSize = 1080)
+        {
+            if (string.IsNullOrWhiteSpace(reference)) return null;
+            try
+            {
+                string? path = ImageStorage.Resolve(ImageFolder.Posters, reference);
+                // Earlier releases and bundled posters use a bare filename under GUI/recourse.
+                if (path == null && reference.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+                    && reference != "." && reference != "..")
+                    path = ResPath(reference);
+                if (path == null || !File.Exists(path)) return null;
+                using var stream = File.OpenRead(path);
+                using var image = Image.FromStream(stream);
+                return Resize(image, maxSize);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException
+                or System.Runtime.InteropServices.ExternalException or OutOfMemoryException)
+            {
+                return null;
+            }
+        }
+
+        private static Bitmap Resize(Image source, int maxSize)
+        {
+            float scale = Math.Min(1f, (float)maxSize / Math.Max(source.Width, source.Height));
+            return new Bitmap(source, Math.Max(1, (int)(source.Width * scale)), Math.Max(1, (int)(source.Height * scale)));
+        }
+
         public static void SetImage(PictureBox pic, string path, string fallbackText, float FontSize = 12f)
         {
             // xoa chu ra khoi picturebox;

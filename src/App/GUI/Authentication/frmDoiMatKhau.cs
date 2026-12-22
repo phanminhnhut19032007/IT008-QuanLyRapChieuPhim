@@ -15,6 +15,7 @@ namespace QuanLyRapChieuPhim.GUI.auth
         public frmDoiMatKhau()
         {
             InitializeComponent();
+            Cinema.GUI.Forms.SqlServer.ChristmasArtwork.SetBackdrop(this, pnlDoiMatKhau);
             KhoiTaoGiaoDienDoiMatKhau();
         }
         public void KhoiTaoGiaoDienDoiMatKhau()

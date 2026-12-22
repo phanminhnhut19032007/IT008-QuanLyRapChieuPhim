@@ -12,7 +12,7 @@ partial class frmInVe
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterParent;
-        BackColor = Color.FromArgb(13, 17, 27);
+        BackColor = Color.FromArgb(28, 16, 22);
         ClientSize = new Size(588, 815);
         MinimumSize = new Size(390, 400);
         viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true };

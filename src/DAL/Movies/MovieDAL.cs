@@ -1,4 +1,5 @@
-﻿
+﻿#nullable enable annotations
+
 using Cinema.Model;
 using System;
 using System.Collections.Generic;
@@ -29,15 +30,8 @@ namespace QuanLyRapChieuPhim.DAL
                 WHERE pt.MaPhim = p.MaPhim
             ) tl";
 
-        // 1. Lấy danh sách phim
-        public List<Movie> GetMovies(string? trangthai = null)
-        {
-            return SearchMovies("", trangthai);
-        }
-
-        // 2. Tìm kiếm phim
-        public List<Movie> SearchMovies(
-            string keyword, string? trangThai = null)
+        public Task<List<Movie>> SearchMoviesAsync(
+            string keyword, string? trangThai, CancellationToken cancellation)
         {
             string query = SelectMovie + @"
                 WHERE (
@@ -66,19 +60,11 @@ namespace QuanLyRapChieuPhim.DAL
                 }
             };
 
-            DataTable dt = DataProvider.Instance
-                .ExecuteQuery(query, parameters);
-
-            List<Movie> list = new List<Movie>();
-
-            foreach (DataRow row in dt.Rows)
-                list.Add(MapRowToMovie(row));
-
-            return list;
+            return DataProvider.Instance.ReadAsync(query, MapRowToMovie, cancellation, parameters);
         }
 
         // 3. Chuyển dữ liệu SQL thành Movie DTO
-        private static Movie MapRowToMovie(DataRow r)
+        private static Movie MapRowToMovie(SqlDataReader r)
         {
             return new Movie
             {
@@ -100,18 +86,19 @@ namespace QuanLyRapChieuPhim.DAL
         // 4. Thêm phim
         public bool Insert(Movie m)
         {
-            return SaveMovie(m, true);
+            return SaveMovie(m, true, out _);
         }
 
         // 5. Cập nhật phim
-        public bool Update(Movie m)
+        public bool Update(Movie m, out string? previousPoster)
         {
-            return SaveMovie(m, false);
+            return SaveMovie(m, false, out previousPoster);
         }
 
         // 6. Lưu phim và thể loại trong cùng Transaction
-        private bool SaveMovie(Movie m, bool isNew)
+        private bool SaveMovie(Movie m, bool isNew, out string? previousPoster)
         {
+            previousPoster = null;
             int maPhim = 0;
 
             if (!isNew &&
@@ -161,6 +148,7 @@ namespace QuanLyRapChieuPhim.DAL
                         DoTuoi = @DoTuoi,
                         Trailer = @Trailer,
                         MoTa = @MoTa
+                    OUTPUT deleted.Poster
                     WHERE MaPhim = @MaPhim";
 
             using (var cmd = new SqlCommand(
@@ -180,11 +168,13 @@ namespace QuanLyRapChieuPhim.DAL
                         "@MaPhim", SqlDbType.Int)
                         .Value = maPhim;
 
-                    if (cmd.ExecuteNonQuery() != 1)
+                    var oldValue = cmd.ExecuteScalar();
+                    if (oldValue == null)
                     {
                         transaction.Rollback();
                         return false;
                     }
+                    previousPoster = oldValue as string;
                 }
             }
 
@@ -261,13 +251,15 @@ namespace QuanLyRapChieuPhim.DAL
         }
 
         // 7. Xóa phim
-        public bool Delete(string maPhim)
+        public bool Delete(string maPhim, out string? previousPoster)
         {
+            previousPoster = null;
             if (!int.TryParse(maPhim, out int id)
                 || id <= 0)
                 return false;
 
             string query = @"DELETE FROM dbo.Phim
+                             OUTPUT deleted.Poster
                              WHERE MaPhim = @MaPhim";
 
             SqlParameter[] parameters =
@@ -278,8 +270,9 @@ namespace QuanLyRapChieuPhim.DAL
                 }
             };
 
-            return DataProvider.Instance
-                .ExecuteNonQuery(query, parameters) == 1;
+            var oldValue = DataProvider.Instance.ExecuteScalar(query, parameters);
+            previousPoster = oldValue as string;
+            return oldValue != null;
         }
 
         // 8. Kiểm tra mã phim tồn tại

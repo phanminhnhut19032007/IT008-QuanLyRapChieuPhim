@@ -1,21 +1,14 @@
 ﻿using Cinema.Model;
-using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
-using System.Data;
 
 namespace QuanLyRapChieuPhim.DAL
 {
     public class ShowtimeDAL
     {
-        public List<Showtime> GetShowtimesByMovie(string maPhim)
+        public Task<List<Showtime>> GetHomeShowtimesAsync(CancellationToken cancellation)
         {
-            List<Showtime> list = new List<Showtime>();
-
-            if (!int.TryParse(maPhim, out int id) || id <= 0)
-                return list;
-
-            string query = @"
+            const string query = @"
                 SELECT lc.MaLichChieu,
                        lc.MaPhim,
                        p.TenPhim,
@@ -29,24 +22,13 @@ namespace QuanLyRapChieuPhim.DAL
                     ON lc.MaPhim = p.MaPhim
                 JOIN dbo.PhongChieu pc
                     ON lc.MaPhong = pc.MaPhong
-                WHERE lc.MaPhim = @MaPhim
+                WHERE p.TrangThai = N'Đang chiếu'
                     AND lc.TrangThai = N'Sắp chiếu'
-                    AND lc.ThoiGianBatDau > GETDATE()
+                    AND lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
                     AND pc.TrangThai = N'Hoạt động'
-                ORDER BY lc.ThoiGianBatDau";
+                ORDER BY lc.MaPhim, lc.ThoiGianBatDau, lc.MaLichChieu";
 
-            SqlParameter[] parameters =
-            {
-                new SqlParameter("@MaPhim", SqlDbType.Int)
-                {
-                    Value = id
-                }
-            };
-
-            DataTable dt = DataProvider.Instance
-                .ExecuteQuery(query, parameters);
-
-            foreach (DataRow r in dt.Rows)
+            return DataProvider.Instance.ReadAsync(query, r =>
             {
                 DateTime batDau = Convert.ToDateTime(
                     r["ThoiGianBatDau"]);
@@ -54,7 +36,7 @@ namespace QuanLyRapChieuPhim.DAL
                 DateTime ketThuc = Convert.ToDateTime(
                     r["ThoiGianKetThuc"]);
 
-                list.Add(new Showtime
+                return new Showtime
                 {
                     MaSuat = r["MaLichChieu"].ToString(),
                     MaPhim = r["MaPhim"].ToString(),
@@ -65,10 +47,8 @@ namespace QuanLyRapChieuPhim.DAL
                     GioBatDau = batDau.TimeOfDay,
                     GioKetThuc = ketThuc.TimeOfDay,
                     GiaVe = Convert.ToDecimal(r["GiaVeCoBan"])
-                });
-            }
-
-            return list;
+                };
+            }, cancellation);
         }
     }
 }

@@ -1,4 +1,5 @@
 #nullable enable
+using Cinema.GUI.Forms.SqlServer;
 using System.Drawing.Drawing2D;
 using Cinema.DTO.SqlServer;
 
@@ -24,7 +25,7 @@ internal class SeatView : Panel
 
     internal SeatView()
     {
-        BackColor = Color.FromArgb(13, 19, 33);
+        BackColor = CinemaTheme.Background;
         MultiSelect = true;
         Dock = DockStyle.Fill;
         _canvas.Paint += PaintTheater;
@@ -241,20 +242,20 @@ internal class SeatView : Panel
         beam.AddLine(right - width * .045f, _top, left + width * .045f, _top);
         beam.CloseFigure();
         using var fade = new LinearGradientBrush(new PointF(0, y - ScreenRise - 1), new PointF(0, _top + 1),
-            Color.FromArgb(88, 193, 221, 255), Color.Transparent);
+            Color.FromArgb(63, 224, 232, 249), Color.Transparent);
         g.FillPath(fade, beam);
         using var light = new LinearGradientBrush(new PointF(left - 1, 0), new PointF(right + 1, 0),
             Color.White, Color.White)
         {
             InterpolationColors = new ColorBlend
             {
-                Colors = [Color.FromArgb(163, 188, 218), Color.White, Color.FromArgb(163, 188, 218)],
+                Colors = [Color.FromArgb(187, 200, 221), Color.White, Color.FromArgb(187, 200, 221)],
                 Positions = [0, .5f, 1]
             }
         };
         for (int thickness = 31; thickness > 7; thickness -= 3)
         {
-            using var glow = new Pen(Color.FromArgb(9, 150, 201, 255), LogicalToDeviceUnits(thickness))
+            using var glow = new Pen(Color.FromArgb(8, 192, 212, 242), LogicalToDeviceUnits(thickness))
                 { StartCap = LineCap.Round, EndCap = LineCap.Round };
             g.DrawPath(glow, arc);
         }
@@ -267,7 +268,7 @@ internal class SeatView : Panel
         for (int i = 0; i < _rows; i++)
             foreach (int x in new[] { _left - offset, _left + _gridWidth })
                 TextRenderer.DrawText(g, ((char)('A' + i)).ToString(), _seatFont,
-                    new Rectangle(x, _top + i * _step, offset, _step), Color.FromArgb(158, 181, 208), center);
+                    new Rectangle(x, _top + i * _step, offset, _step), Color.FromArgb(201, 209, 221), center);
     }
 
     protected override void Dispose(bool disposing)

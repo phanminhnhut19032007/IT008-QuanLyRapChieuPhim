@@ -29,8 +29,10 @@ public sealed class DatVeBUS
 
     public List<CinemaServiceDTO> GetServices() => _services.GetAll(onlyActive: true);
 
+    public int GetBalance() => _payment.GetBalance(_customerId);
+
     public CinemaOrderDTO Quote(CinemaShowtimeDTO showtime, IReadOnlyList<CinemaSeatDTO> seats,
-        IReadOnlyList<CinemaServiceLineDTO> services)
+        IReadOnlyList<CinemaServiceLineDTO> services, int pointsUsed = 0)
     {
         if (showtime.Id <= 0 || seats.Any(seat => seat.Id <= 0 || !seat.Available)
             || seats.Select(seat => seat.Id).Distinct().Count() != seats.Count)
@@ -48,19 +50,24 @@ public sealed class DatVeBUS
         var totalSeats = seats.Sum(seat => seat.Price);
         var totalServices = services.Sum(service => service.LineTotal);
         CinemaValidation.CheckMoney(totalSeats + totalServices, 0, "Tổng tiền");
+        decimal discount = pointsUsed * (decimal)ThanhVien.GiaTriDiem;
+        decimal total = totalSeats + totalServices - discount;
+        if (pointsUsed < 0 || total < 0)
+            throw new ArgumentException("Số điểm đổi không hợp lệ.");
         return new CinemaOrderDTO
         {
             Showtime = showtime, Seats = seats.ToList(), Services = services.ToList(),
-            SeatTotal = totalSeats, ServiceTotal = totalServices, Total = totalSeats + totalServices
+            SeatTotal = totalSeats, ServiceTotal = totalServices, Total = total,
+            PointsUsed = pointsUsed, Discount = discount, PointsEarned = (int)(total / ThanhVien.ChiTieuMoiDiem)
         };
     }
 
     public int Pay(CinemaOrderDTO quote)
     {
-        var order = Quote(quote.Showtime, quote.Seats, quote.Services);
+        var order = Quote(quote.Showtime, quote.Seats, quote.Services, quote.PointsUsed);
         if (order.Seats.Count == 0)
             throw new ArgumentException("Chọn ít nhất một ghế.");
-        if (order.Total != quote.Total)
+        if (order.Total != quote.Total || order.Discount != quote.Discount)
             throw new InvalidOperationException("Giỏ hàng đã thay đổi. Hãy kiểm tra tổng tiền.");
 
         return SqlCinemaDatabase.WithMessage(() => _payment.Pay(_customerId, order))

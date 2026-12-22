@@ -1,4 +1,5 @@
-﻿using Cinema.Controls;
+﻿using Cinema.GUI.Forms.SqlServer;
+using Cinema.Controls;
 using Cinema.FuntionHelper;
 using Cinema.Model;
 using System;
@@ -9,12 +10,11 @@ using System.Windows.Forms;
 
 namespace Cinema
 {
-    public class MovieDetailForm : Form
+    public class MovieDetailForm : Cinema.GUI.Forms.SqlServer.CinemaForm
     {
         public readonly Movie _movie;
         public readonly bool _isUpcoming;
-        private DateTime _selectedDate = DateTime.Today;
-        CinemaBanner Banner = new CinemaBanner("Cinema", "banner.jpeg");
+        private DateTime _selectedDate = BUS.SqlServer.CinemaClock.Today;
         private readonly Header _header = new Header();
         public Header NavigationHeader => _header;
 
@@ -22,7 +22,7 @@ namespace Cinema
         {
             Dock = DockStyle.Fill,
             AutoScroll = true,
-            BackColor = Color.FromArgb(17, 23, 42)
+            BackColor = CinemaTheme.Background
         };
 
         private readonly DoubleBufferedFlowPanel _flowPage = new DoubleBufferedFlowPanel
@@ -31,7 +31,7 @@ namespace Cinema
             WrapContents = false,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            BackColor = Color.FromArgb(17, 23, 42),
+            BackColor = CinemaTheme.Background,
             Margin = Padding.Empty,
             Padding = Padding.Empty
         };
@@ -70,13 +70,14 @@ namespace Cinema
            
             Text = $"{_movie.title} - Chi tiết phim";
             Size = new Size(1280, 720);
-            MinimumSize = new Size(1120, 600);
+            MinimumSize = new Size(900, 560);
             StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(17, 23, 42);
+            BackColor = CinemaTheme.Background;
             DoubleBuffered = true;
 
             SuspendLayout();
             Padding = Padding.Empty;
+            _header.Margin = Padding.Empty;
             _flowPage.Controls.Add(_header);
             _pnlScroll.Controls.Add(_flowPage);
             Controls.Add(_pnlScroll);
@@ -94,12 +95,31 @@ namespace Cinema
             this.ActiveControl = _pnlScroll;
         }
 
-        private void CenterContent()
+        internal void Finish(DialogResult result)
         {
-            int leftMargin = Math.Max(0, (_pnlScroll.ClientSize.Width - 1080) / 2);
-            _flowPage.Padding = new Padding(leftMargin, 15, 0, 30);
+            DialogResult = result;
+            ReturnToMenu();
         }
 
+        private void CenterContent()
+        {
+            int available = _pnlScroll.Width - SystemInformation.VerticalScrollBarWidth;
+            if (available <= 0) return;
+            int width = Math.Clamp(available - LogicalToDeviceUnits(40), 810, LogicalToDeviceUnits(1560));
+            _pnlScroll.SuspendLayout();
+            _flowPage.SuspendLayout();
+            try
+            {
+                _flowPage.Padding = new Padding(Math.Max(0, (available - width) / 2), 15, 0, 30);
+                foreach (Control section in _flowPage.Controls) section.Width = width;
+            }
+            finally
+            {
+                _flowPage.ResumeLayout(true);
+                _pnlScroll.ResumeLayout(true);
+                _pnlScroll.PerformLayout();
+            }
+        }
 
         // Thanh nút Quay lại trang chủ
         private void BuildBackBar()
@@ -114,16 +134,18 @@ namespace Cinema
             var btnBack = new Button
             {
                 Text = "← Quay lại danh sách phim",
-                Bounds = new Rectangle(0, 0, 220, 34),
+                AutoSize = true,
+                MinimumSize = new Size(220, 34),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(44, 34, 85),
-                ForeColor = Color.FromArgb(243, 234, 40),
+                BackColor = CinemaTheme.Card,
+                ForeColor = CinemaTheme.Accent,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnBack.FlatAppearance.BorderColor = Color.FromArgb(243, 234, 40);
+            btnBack.FlatAppearance.BorderColor = CinemaTheme.Accent;
             btnBack.FlatAppearance.BorderSize = 1;
-            btnBack.Click += (s, e) => this.Close();
+            btnBack.Click += (s, e) => Finish(DialogResult.Cancel);
+            pnlTopBar.Height = Math.Max(pnlTopBar.Height, btnBack.PreferredSize.Height + 4);
 
             pnlTopBar.Controls.Add(btnBack);
             _flowPage.Controls.Add(pnlTopBar);
@@ -142,53 +164,35 @@ namespace Cinema
             var picPoster = new PictureBox
             {
                 Bounds = new Rectangle(0, 0, 340, 500),
-                SizeMode = PictureBoxSizeMode.StretchImage,
-                BackColor = Color.FromArgb(30, 36, 64)
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = CinemaTheme.Surface
             };
 
-            string imgPath = ImageHelper.ResPath(_movie.pathposterfile);
-            if (!string.IsNullOrEmpty(_movie.pathposterfile) && File.Exists(imgPath))
-            {
-                try
-                {
-                    byte[] imgBytes = File.ReadAllBytes(imgPath);
-                    using var ms = new MemoryStream(imgBytes);
-                    using var rawImg = Image.FromStream(ms);
-                    picPoster.Image = new Bitmap(rawImg, new Size(340, 500));
-                }
-                catch
-                {
-                    // Bỏ qua nếu file ảnh bị lỗi định dạng
-                }
-            }
-
-            int rightX = 375;
-            int rightW = 705;
+            picPoster.Image = ImageHelper.LoadPoster(_movie.pathposterfile, 1080);
+            picPoster.Disposed += (_, _) => picPoster.Image?.Dispose();
 
             var lblTitle = new Label
             {
                 Text = _movie.title.ToUpper(),
-                Bounds = new Rectangle(rightX, 0, rightW, 46),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 22f, FontStyle.Bold),
                 AutoEllipsis = true
             };
 
-            var lblGenre = CreateMetaLabel($"🏷️  {_movie.genre}", rightX, 55, rightW);
-            var lblDuration = CreateMetaLabel($"🕒  {_movie.duration}'", rightX, 105, rightW);
-            var lblNation = CreateMetaLabel($"🌐  {_movie.nation}", rightX, 155, rightW);
-            var lblSub = CreateMetaLabel("💬  Phụ Đề", rightX, 205, rightW);
+            var lblGenre = CreateMetaLabel($"🏷️  {_movie.genre}");
+            var lblDuration = CreateMetaLabel($"🕒  {_movie.duration}'");
+            var lblNation = CreateMetaLabel($"🌐  {_movie.nation}");
+            var lblSub = CreateMetaLabel("💬  Phụ Đề");
 
             // Nhãn phân loại độ tuổi nền vàng
             var lblAgeBadge = new Label
             {
                 Text = $"👤  {MovieCard.GetAgeDescription(_movie.age)}",
-                Bounds = new Rectangle(rightX, 258, rightW,40 ),
-                BackColor = Color.FromArgb(243, 234, 40),
-                ForeColor = Color.FromArgb(17, 23, 42),
+                BackColor = CinemaTheme.Primary,
+                ForeColor = Color.White,
                 Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(8, 0, 8, 0)
+                Padding = new Padding(8)
             };
 
             string releaseText = _movie.releasedate.HasValue
@@ -199,7 +203,6 @@ namespace Cinema
             var lblStoryHeader = new Label
             {
                 Text = "NỘI DUNG PHIM",
-                Bounds = new Rectangle(rightX, 328, rightW, 28),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 13f, FontStyle.Bold)
             };
@@ -211,8 +214,7 @@ namespace Cinema
             var lblStory = new Label
             {
                 Text = synopsis,
-                Bounds = new Rectangle(rightX, 360, rightW, 95),
-                ForeColor = Color.FromArgb(210, 215, 230),
+                ForeColor = CinemaTheme.Muted,
                 Font = new Font("Segoe UI", 10f, FontStyle.Regular)
             };
 
@@ -220,14 +222,13 @@ namespace Cinema
             var btnTrailer = new Button
             {
                 Text = "▶  Xem Trailer",
-                Bounds = new Rectangle(rightX, 462, 165, 38),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.Transparent,
-                ForeColor = Color.FromArgb(243, 234, 40),
+                ForeColor = CinemaTheme.Accent,
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
-            btnTrailer.FlatAppearance.BorderColor = Color.FromArgb(243, 234, 40);
+            btnTrailer.FlatAppearance.BorderColor = CinemaTheme.Accent;
             btnTrailer.FlatAppearance.BorderSize = 1;
             btnTrailer.Click += (s, e) =>
             {
@@ -245,6 +246,40 @@ namespace Cinema
             pnlHero.Controls.Add(lblStory);
             pnlHero.Controls.Add(btnTrailer);
 
+            int previousWidth = 0;
+            void FitHero()
+            {
+                if (previousWidth == pnlHero.Width) return;
+                previousWidth = pnlHero.Width;
+                int gap = LogicalToDeviceUnits(16);
+                int posterWidth = Math.Min(pnlHero.Width / 3, LogicalToDeviceUnits(440));
+                int left = posterWidth + 2 * gap;
+                int width = Math.Max(1, pnlHero.Width - left);
+                int y = 0;
+                void Place(Label label, int spacing)
+                {
+                    label.UseMnemonic = false;
+                    int height = label.GetPreferredSize(new Size(width, 0)).Height;
+                    label.SetBounds(left, y, width, height + 4);
+                    y = label.Bottom + spacing;
+                }
+
+                Place(lblTitle, gap);
+                Place(lblGenre, gap);
+                Place(lblDuration, gap);
+                Place(lblNation, gap);
+                Place(lblSub, gap);
+                Place(lblAgeBadge, gap * 2);
+                Place(lblStoryHeader, gap / 2);
+                Place(lblStory, gap);
+                btnTrailer.SetBounds(left, y, Math.Max(165, TextRenderer.MeasureText(btnTrailer.Text, btnTrailer.Font).Width + 2 * gap),
+                    Math.Max(38, btnTrailer.Font.Height + gap));
+                picPoster.SetBounds(0, 0, posterWidth, posterWidth * 25 / 17);
+                pnlHero.Height = Math.Max(picPoster.Bottom, btnTrailer.Bottom);
+            }
+
+            pnlHero.SizeChanged += (_, _) => FitHero();
+            FitHero();
             _flowPage.Controls.Add(pnlHero);
             btnTrailer.Click += (s, e) =>
             {
@@ -259,12 +294,11 @@ namespace Cinema
             };
         }
 
-        private static Label CreateMetaLabel(string text, int x, int y, int w)
+        private static Label CreateMetaLabel(string text)
         {
             return new Label
             {
                 Text = text,
-                Bounds = new Rectangle(x, y, w, 24),
                 ForeColor = Color.White,
                 Font = new Font("Segoe UI", 10.5f, FontStyle.Regular),
                 TextAlign = ContentAlignment.MiddleLeft
@@ -283,14 +317,14 @@ namespace Cinema
 
             for (int i = 0; i < 5; i++)
             {
-                DateTime date = DateTime.Today.AddDays(i);
+                DateTime date = BUS.SqlServer.CinemaClock.Today.AddDays(i);
                 bool isSelected = date.Date == _selectedDate.Date;
 
                 var pnlDay = new Panel
                 {
                     Size = new Size(125, 76),
                     Margin = new Padding(i == 0 ? 195 : 12, 0, 0, 0),
-                    BackColor = isSelected ? Color.FromArgb(243, 234, 40) : Color.FromArgb(28, 34, 62),
+                    BackColor = isSelected ? CinemaTheme.Selection : CinemaTheme.Surface,
                     Cursor = Cursors.Hand
                 };
 
@@ -299,7 +333,7 @@ namespace Cinema
                     Text = date.ToString("dd/MM"),
                     Bounds = new Rectangle(0, 12, 125, 28),
                     Font = new Font("Segoe UI", 13f, FontStyle.Bold),
-                    ForeColor = isSelected ? Color.FromArgb(44, 34, 85) : Color.FromArgb(243, 234, 40),
+                    ForeColor = isSelected ? Color.White : CinemaTheme.Accent,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Cursor = Cursors.Hand
                 };
@@ -309,7 +343,7 @@ namespace Cinema
                     Text = thuVN[(int)date.DayOfWeek],
                     Bounds = new Rectangle(0, 42, 125, 22),
                     Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                    ForeColor = isSelected ? Color.FromArgb(44, 34, 85) : Color.White,
+                    ForeColor = isSelected ? CinemaTheme.Accent : Color.White,
                     TextAlign = ContentAlignment.MiddleCenter,
                     Cursor = Cursors.Hand
                 };

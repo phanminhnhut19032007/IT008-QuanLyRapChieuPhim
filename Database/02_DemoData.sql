@@ -1,25 +1,24 @@
-﻿
--- CINEMADB - DỮ LIỆU DEMO PHỤC VỤ KIỂM THỬ VÀ BÁO CÁO
--- Chạy sau CinemaDB.sql; không CREATE DATABASE, DELETE hay UPDATE.
--- Chỉ dùng trên database phát triển/demo, không dùng production.
--- Mật khẩu demo: 123456 (không sử dụng cho tài khoản thật).
--- Chạy lại cùng ngày: bỏ qua dữ liệu đã có và lịch bị trùng.
--- Chạy ngày khác: có thể bổ sung lịch chiếu cho hai ngày tiếp theo.
+﻿-- 02 • Dữ liệu mẫu tùy chọn cho CinemaDB, chỉ dùng để thử nghiệm.
+-- Chạy sau 01_CreateDatabase.sql hoặc trên database đã nâng cấp bằng 03.
+-- Trên Azure SQL, kết nối trực tiếp tới CinemaDB trước khi chạy.
+-- Chạy lại để bổ sung các suất chưa trùng cho hai ngày tới theo giờ Việt Nam.
+-- Giữ nguyên tài khoản, điểm, poster và sơ đồ ghế đã thiết lập.
 
-USE CinemaDB;
-GO
+USE [CinemaDB];
 
+-- Dùng cửa sổ truy vấn riêng để không ảnh hưởng đến giao dịch đang mở.
+IF @@TRANCOUNT <> 0
+BEGIN
+    RAISERROR(N'Hãy chạy script trong cửa sổ không có giao dịch đang mở.', 16, 1);
+    RETURN;
+END;
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
--- Tránh vô tình rollback một transaction khác của người dùng.
-IF @@TRANCOUNT <> 0
-BEGIN
-    ;THROW 50030, N'Hãy sử dụng cửa sổ Query không có transaction đang mở!', 1;
-END;
-
 BEGIN TRY
     BEGIN TRANSACTION;
+
+    DECLARE @HomNay DATE = CONVERT(DATE, DATEADD(HOUR, 7, GETUTCDATE()));
 
     -- 1. THỂ LOẠI: bổ sung nếu tên thể loại chưa tồn tại.
     DECLARE @TheLoaiMau TABLE (TenTheLoai NVARCHAR(100) PRIMARY KEY);
@@ -35,25 +34,26 @@ BEGIN TRY
     );
 
     -- 2. PHIM: tên phim giả lập, có tiền tố DEMO để dễ nhận biết.
-    -- Poster = NULL vì nhóm chưa thống nhất đường dẫn ảnh.
+    -- Đường dẫn tương đối trong src/App/Images/Posters.
     DECLARE @PhimMau TABLE (
         STT INT PRIMARY KEY,
         TenPhim NVARCHAR(200) NOT NULL UNIQUE,
         ThoiLuong INT NOT NULL,
         TheLoai1 NVARCHAR(100) NOT NULL,
-        TheLoai2 NVARCHAR(100) NULL
+        TheLoai2 NVARCHAR(100) NULL,
+        Poster NVARCHAR(500) NOT NULL
     );
     INSERT INTO @PhimMau VALUES
-        (1, N'DEMO - Mật mã thành phố', 120, N'Hành động', N'Khoa học viễn tưởng'),
-        (2, N'DEMO - Chuyến xe mùa hè', 105, N'Hài', N'Tình cảm'),
-        (3, N'DEMO - Hành tinh xanh', 130, N'Khoa học viễn tưởng', N'Hành động'),
-        (4, N'DEMO - Vương quốc mây',  95, N'Hoạt hình', N'Hài'),
-        (5, N'DEMO - Căn phòng bí ẩn', 110, N'Kinh dị', NULL),
-        (6, N'DEMO - Gặp nhau ngày mưa', 115, N'Tình cảm', NULL),
-        (7, N'DEMO - Cuộc đua ánh sáng', 140, N'Hành động', NULL),
-        (8, N'DEMO - Người bạn tí hon', 90, N'Hoạt hình', N'Hài'),
-        (9, N'DEMO - Bóng tối cuối phố', 100, N'Kinh dị', NULL),
-        (10, N'DEMO - Ngày mai rực rỡ', 125, N'Tình cảm', N'Hài');
+        (1, N'DEMO - Mật mã thành phố', 120, N'Hành động', N'Khoa học viễn tưởng', N'M01.jpeg'),
+        (2, N'DEMO - Chuyến xe mùa hè', 105, N'Hài', N'Tình cảm', N'M02.jpeg'),
+        (3, N'DEMO - Hành tinh xanh', 130, N'Khoa học viễn tưởng', N'Hành động', N'M03.jpeg'),
+        (4, N'DEMO - Vương quốc mây',  95, N'Hoạt hình', N'Hài', N'M04.jpeg'),
+        (5, N'DEMO - Căn phòng bí ẩn', 110, N'Kinh dị', NULL, N'M05.jpeg'),
+        (6, N'DEMO - Gặp nhau ngày mưa', 115, N'Tình cảm', NULL, N'M06.jpeg'),
+        (7, N'DEMO - Cuộc đua ánh sáng', 140, N'Hành động', NULL, N'M07.jpeg'),
+        (8, N'DEMO - Người bạn tí hon', 90, N'Hoạt hình', N'Hài', N'M08.jpeg'),
+        (9, N'DEMO - Bóng tối cuối phố', 100, N'Kinh dị', NULL, N'U01.jpg'),
+        (10, N'DEMO - Ngày mai rực rỡ', 125, N'Tình cảm', N'Hài', N'U02.jpeg');
 
     -- TenPhim không có UNIQUE trong schema gốc. Dừng lại nếu
     -- tên demo đã bị trùng nhiều dòng để tránh liên kết sai phim.
@@ -63,14 +63,20 @@ BEGIN TRY
         GROUP BY p.TenPhim HAVING COUNT(*) > 1
     )
     BEGIN
-        ;THROW 50031, N'Tên phim Demo bị trùng. Hãy kiểm tra bảng Phim!', 1
+        ;THROW 50031, N'Tên phim Demo bị trùng. Hãy kiểm tra bảng Phim!', 1;
     END;
 
     INSERT INTO dbo.Phim (TenPhim, ThoiLuong, NgayKhoiChieu, Poster, TrangThai)
     SELECT m.TenPhim, m.ThoiLuong,
-           DATEADD(DAY, -m.STT, CAST(GETDATE() AS DATE)), NULL, N'Đang chiếu'
+           DATEADD(DAY, -m.STT, @HomNay), m.Poster, N'Đang chiếu'
     FROM @PhimMau m
     WHERE NOT EXISTS (SELECT 1 FROM dbo.Phim p WHERE p.TenPhim = m.TenPhim);
+
+    -- Bổ sung poster còn thiếu cho phim demo cũ, giữ ảnh đã thay thủ công.
+    UPDATE p SET Poster = m.Poster
+    FROM dbo.Phim p
+    JOIN @PhimMau m ON m.TenPhim = p.TenPhim
+    WHERE NULLIF(LTRIM(RTRIM(p.Poster)), N'') IS NULL;
 
     -- 3. PHIM_THELOAI: liên kết N-N bằng mã thật trong database.
     INSERT INTO dbo.Phim_TheLoai (MaPhim, MaTheLoai)
@@ -95,9 +101,9 @@ BEGIN TRY
     FROM @PhongMau m
     WHERE NOT EXISTS (SELECT 1 FROM dbo.PhongChieu p WHERE p.TenPhong = m.TenPhong);
 
-    -- 5. GHẾ: 6 hàng A-F, mỗi hàng 10 ghế; E/F là VIP.
+    -- 5. GHẾ: 6 hàng A-F, mỗi hàng 10 ghế, E/F là VIP.
     -- CROSS JOIN tạo 6 x 10 = 60 ghế cho mỗi phòng.
-    -- Ghế thường phụ thu 0; ghế VIP phụ thu 20.000 đồng.
+    -- Ghế thường phụ thu 0, ghế VIP phụ thu 20.000 đồng.
     INSERT INTO dbo.Ghe (MaPhong, TenGhe, LoaiGhe, PhuThu)
     SELECT p.MaPhong, h.KyTu + RIGHT('0' + CONVERT(VARCHAR(2), s.SoGhe), 2),
            CASE WHEN h.KyTu IN ('E', 'F') THEN N'VIP' ELSE N'Thường' END,
@@ -106,16 +112,14 @@ BEGIN TRY
     JOIN dbo.PhongChieu p ON p.TenPhong = m.TenPhong
     CROSS JOIN (VALUES ('A'), ('B'), ('C'), ('D'), ('E'), ('F')) h(KyTu)
     CROSS JOIN (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10)) s(SoGhe)
-    WHERE NOT EXISTS (
-        SELECT 1 FROM dbo.Ghe g WHERE g.MaPhong = p.MaPhong
-          AND g.TenGhe = h.KyTu + RIGHT('0' + CONVERT(VARCHAR(2), s.SoGhe), 2)
-    );
+    -- Chỉ tạo ghế cho phòng trống để tránh lấp lại các chỗ đã bỏ khi sửa sơ đồ.
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.Ghe g WHERE g.MaPhong = p.MaPhong);
 
     -- 6. LỊCH CHIẾU: 4 phòng x 3 suất x 2 ngày = 24 suất.
-    -- Bắt đầu từ ngày mai theo đồng hồ SQL Server.
+    -- Bắt đầu từ ngày mai theo giờ Việt Nam.
     -- Mỗi phòng chiếu lúc 09:00, 13:00, 17:00.
     -- Thời gian kết thúc tính theo thời lượng phim thực tế.
-    DECLARE @NgayBatDau DATE = DATEADD(DAY, 1, CAST(GETDATE() AS DATE));
+    DECLARE @NgayBatDau DATE = DATEADD(DAY, 1, @HomNay);
 
     ;WITH LichMau AS (
         SELECT p.MaPhong, f.MaPhim,
@@ -137,7 +141,6 @@ BEGIN TRY
            DATEADD(MINUTE, m.ThoiLuong, m.BatDau), m.GiaVe, N'Sắp chiếu'
     FROM LichMau m
     -- Bỏ qua lịch đã có hoặc lịch xung đột khoảng dọn phòng 15 phút.
-    -- Trigger trong CinemaDB.sql vẫn là lớp kiểm tra cuối cùng.
     WHERE NOT EXISTS (
         SELECT 1 FROM dbo.LichChieu lc
         WHERE lc.MaPhong = m.MaPhong
@@ -160,8 +163,6 @@ BEGIN TRY
     WHERE NOT EXISTS (SELECT 1 FROM dbo.DichVu d WHERE d.TenDichVu = m.TenDichVu);
 
     -- 8. TÀI KHOẢN/KHÁCH HÀNG: thêm 4 khách hàng giả lập.
-    -- admin và khachhang1 đã có trong CinemaDB.sql gốc.
-    -- Dùng SHA-256 của chuỗi ASCII 123456 để khớp BamMatKhau C#.
     -- Không ghi đè mật khẩu/điểm của tài khoản đã tồn tại.
     DECLARE @Hash VARCHAR(64) = LOWER(CONVERT(VARCHAR(64),
         HASHBYTES('SHA2_256', CAST('123456' AS VARCHAR(6))), 2));
@@ -205,8 +206,7 @@ BEGIN TRY
     FROM @KhachMau m
     WHERE NOT EXISTS (SELECT 1 FROM dbo.KhachHang kh WHERE kh.TenDangNhap = m.TenDangNhap);
 
-    -- Chưa tạo hóa đơn/vé: để cả nhóm kiểm thử đặt vé bằng BUS/SP.
-    -- Nếu một bước lỗi, rollback toàn bộ dữ liệu vừa thêm.
+    -- Để ứng dụng tạo hóa đơn và vé khi thử đặt chỗ.
     COMMIT TRANSACTION;
 
     SELECT N'Đã bổ sung dữ liệu Demo thành công!' AS KetQua;

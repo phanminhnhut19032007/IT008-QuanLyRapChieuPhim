@@ -12,6 +12,8 @@ public sealed partial class frmBanVe : CinemaForm
     private CinemaShowtimeDTO? _showtime;
     private readonly IReadOnlyList<CinemaShowtimeDTO> _movieShowtimes = [];
     private bool _payment;
+    private int _balance;
+    private bool _updating;
     private readonly List<ucDongDichVu> _services = [];
     private readonly SeatView _seats = null!;
 
@@ -35,12 +37,20 @@ public sealed partial class frmBanVe : CinemaForm
         ButtonIcons.Attach(btnPrevious, ButtonIcons.Back);
         ButtonIcons.Attach(btnClear, ButtonIcons.Clear);
         SeatView.FitLegend(tlpChonGhe, legend, 48);
+        body.SizeChanged += (_, _) => FitReceipt();
+        flpGioChieu.SizeChanged += (_, _) => FitShowtimes();
+        pnlDanhSachBapNuoc.SizeChanged += (_, _) => FitCatalog();
+        FitReceipt();
         _seats = new SeatView();
         _seats.SelectionChanged += () =>
         {
             if (_showtime is not null) UpdateTotal();
         };
         pnlSoDoGhe.Controls.Add(_seats);
+        usePoints.ValueChanged += (_, _) =>
+        {
+            if (!_updating && _showtime != null) UpdateTotal();
+        };
         ShowStep(payment: false);
         Shown += FrmBanVe_Shown;
     }
@@ -84,12 +94,15 @@ public sealed partial class frmBanVe : CinemaForm
         btnClear.Visible = !payment;
         btnNext.Text = payment ? "Xem lại đơn hàng" : "Tiếp tục đến bắp nước";
         btnPrevious.Text = payment ? "Quay lại chọn ghế" : "Quay lại";
-        lblPhuongThuc.Text = payment ? "Phương thức thanh toán: Tiền mặt" : "Ghế đôi được chọn và tính tiền theo cặp. Bấm lại để bỏ chọn.";
+        redemption.Visible = payment;
+        receipt.RowStyles[5].Height = payment ? LogicalToDeviceUnits(38) : 0;
+        if (_showtime != null) UpdateTotal();
     }
 
     private async Task Reload()
     {
         _showtime = null;
+        usePoints.Value = 0;
         lblTenPhim.Text = "Đang tải suất chiếu…";
         lblChonGhe.Text = "01    CHỌN GHẾ";
         key0.Text = "■ Thường";
@@ -107,8 +120,12 @@ public sealed partial class frmBanVe : CinemaForm
             button.Enabled = false;
 
         var id = _showtimeId;
-        if (!await Work(() => (_booking.Showtime(id), _booking.GetSeats(id), _booking.GetServices()),
-                data => Populate(data.Item1, data.Item2, data.Item3)))
+        if (!await Work(() => (_booking.Showtime(id), _booking.GetSeats(id), _booking.GetServices(), _booking.GetBalance()),
+                data =>
+                {
+                    _balance = data.Item4;
+                    Populate(data.Item1, data.Item2, data.Item3);
+                }))
         {
             lblTenPhim.Text = "Không tải được sơ đồ ghế";
             lblThongTinSuat.Text = "Bấm Tải lại hoặc quay lại suất chiếu.";
@@ -147,7 +164,28 @@ public sealed partial class frmBanVe : CinemaForm
         }
         if (services.Count == 0)
             AddCatalogRow(CinemaTheme.MutedLabel("Chưa có dịch vụ đang bán."));
+        FitCatalog();
         UpdateTotal();
+    }
+
+    private void FitReceipt()
+    {
+        body.ColumnStyles[1].Width = Math.Clamp(body.Width / 4, LogicalToDeviceUnits(308), LogicalToDeviceUnits(440));
+    }
+
+    private void FitShowtimes()
+    {
+        // Keep the buttons above the horizontal scrollbar when the row is full.
+        int required = flpGioChieu.Padding.Horizontal;
+        int height = 0;
+        foreach (Control button in flpGioChieu.Controls)
+        {
+            required += button.PreferredSize.Width + button.Margin.Horizontal;
+            height = Math.Max(height, button.PreferredSize.Height + button.Margin.Vertical);
+        }
+        height += flpGioChieu.Margin.Vertical + flpGioChieu.Padding.Vertical;
+        if (required > flpGioChieu.Width) height += SystemInformation.HorizontalScrollBarHeight;
+        tlpChinh.RowStyles[1].Height = Math.Max(LogicalToDeviceUnits(49), height);
     }
 
     private void BuildShowtimeButtons()
@@ -164,8 +202,8 @@ public sealed partial class frmBanVe : CinemaForm
             if (slots.Count(other => other.Start == slot.Start) > 1)
                 caption += $" · {slot.Room}";
             var button = BookingStyle.Action(caption, active);
-            button.BackColor = active ? Color.FromArgb(255, 189, 53) : Color.FromArgb(45, 62, 86);
-            button.ForeColor = active ? CinemaTheme.AccentInk : CinemaTheme.Text;
+            button.BackColor = active ? CinemaTheme.Primary : CinemaTheme.Raised;
+            button.ForeColor = active ? Color.White : CinemaTheme.Text;
             button.FlatAppearance.BorderColor = active ? button.BackColor : CinemaTheme.Border;
             button.AccessibleName = $"{(active ? "Suất đã chọn, " : "")}{slot.Start:HH:mm}, {slot.Room}";
             button.Click += async (_, _) =>
@@ -177,6 +215,7 @@ public sealed partial class frmBanVe : CinemaForm
             };
             flpGioChieu.Controls.Add(button);
         }
+        FitShowtimes();
     }
 
     private CinemaOrderDTO ReadQuote() => _booking.Quote(
@@ -185,13 +224,22 @@ public sealed partial class frmBanVe : CinemaForm
         _services.Where(choice => choice.Quantity > 0).Select(choice => new CinemaServiceLineDTO
         {
             Id = choice.Service.Id, Name = choice.Service.Name, UnitPrice = choice.Service.Price, Quantity = choice.Quantity
-        }).ToList());
+        }).ToList(), (int)usePoints.Value);
 
     private void UpdateTotal()
     {
         try
         {
+            _updating = true;
+            var gross = _seats.Selected.Sum(s => s.Price) + _services.Sum(s => s.Quantity * s.Service.Price);
+            int maximum = ThanhVien.DiemToiDa(_balance, gross);
+            usePoints.Maximum = maximum;
+            usePoints.Enabled = maximum > 0;
+            pointLabel.Text = $"Dùng điểm (tối đa {maximum})";
             var quote = ReadQuote();
+            lblPhuongThuc.Text = _payment
+                ? $"Tiền mặt   ·   Giảm {CinemaTheme.Amount(quote.Discount)}   ·   +{quote.PointsEarned} điểm"
+                : "Ghế đôi được chọn và tính tiền theo cặp. Bấm lại để bỏ chọn.";
             lstVeDangChon.BeginUpdate();
             lstVeDangChon.Items.Clear();
             foreach (var seat in quote.Seats)
@@ -203,6 +251,8 @@ public sealed partial class frmBanVe : CinemaForm
             }
             foreach (var line in quote.Services)
                 lstVeDangChon.Items.Add(new OrderLine($"{line.Quantity} × {line.Name}", line.LineTotal));
+            if (quote.PointsUsed > 0)
+                lstVeDangChon.Items.Add(new OrderLine($"Đổi {quote.PointsUsed} điểm", -quote.Discount));
             lstVeDangChon.EndUpdate();
 
             lblVeDangChon.Text = quote.Seats.Count == 0 ? "Chưa chọn ghế" : $"Đã chọn {quote.Seats.Count} ghế";
@@ -216,6 +266,7 @@ public sealed partial class frmBanVe : CinemaForm
             lblTongTien.Text = error is ArithmeticException ? "Tổng tiền vượt phạm vi hỗ trợ." : error.Message;
             btnNext.Enabled = false;
         }
+        finally { _updating = false; }
     }
 
     private sealed record OrderLine(string Name, decimal Price)
@@ -253,10 +304,33 @@ public sealed partial class frmBanVe : CinemaForm
 
     private void AddCatalogRow(Control control)
     {
-        int row = tlpDanhSachBapNuoc.RowCount++;
-        tlpDanhSachBapNuoc.RowStyles.Add(new RowStyle(SizeType.Absolute, LogicalToDeviceUnits(90)));
         control.Dock = DockStyle.Fill;
-        tlpDanhSachBapNuoc.Controls.Add(control, 0, row);
+        tlpDanhSachBapNuoc.Controls.Add(control);
+    }
+
+    private void FitCatalog()
+    {
+        var grid = tlpDanhSachBapNuoc;
+        if (grid.Controls.Count == 0) return;
+        int available = pnlDanhSachBapNuoc.Width - SystemInformation.VerticalScrollBarWidth;
+        int columns = Math.Clamp(available / LogicalToDeviceUnits(475), 1, Math.Min(3, grid.Controls.Count));
+        int rows = (grid.Controls.Count + columns - 1) / columns;
+        if (grid.ColumnCount == columns && grid.RowStyles.Count == rows) return;
+        grid.SuspendLayout();
+        try
+        {
+            grid.ColumnCount = columns;
+            grid.RowCount = rows;
+            grid.ColumnStyles.Clear();
+            grid.RowStyles.Clear();
+            for (int i = 0; i < columns; i++)
+                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / columns));
+            for (int i = 0; i < rows; i++)
+                grid.RowStyles.Add(new RowStyle(SizeType.Absolute, LogicalToDeviceUnits(90)));
+            for (int i = 0; i < grid.Controls.Count; i++)
+                grid.SetCellPosition(grid.Controls[i], new TableLayoutPanelCellPosition(i % columns, i / columns));
+        }
+        finally { grid.ResumeLayout(true); }
     }
 
     private void ClearServices()
