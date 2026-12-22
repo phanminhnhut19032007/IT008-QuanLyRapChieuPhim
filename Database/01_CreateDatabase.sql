@@ -1,7 +1,4 @@
 ﻿-- 01 • Khởi tạo CinemaDB cho dự án quản lý rạp chiếu phim.
--- SQL Server local sẽ tạo CinemaDB nếu chưa có. Trên Azure SQL, kết nối
--- trực tiếp tới CinemaDB trống đã tạo sẵn. Chạy toàn bộ file bằng SSMS.
--- Đã có dữ liệu thì dùng 03_UpdateDatabase.sql. Cài mới xong có thể chạy
 -- 02_DemoData.sql để thêm phim, poster, phòng, ghế và suất chiếu mẫu.
 
 IF SERVERPROPERTY('EngineEdition') <> 5 AND DB_ID(N'CinemaDB') IS NULL
@@ -19,7 +16,7 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 IF EXISTS (SELECT 1 FROM sys.tables WHERE is_ms_shipped = 0)
-    THROW 51010, N'CinemaDB đã có bảng. Hãy kiểm tra database và dùng 03_UpdateDatabase.sql để nâng cấp.', 1;
+  THROW 51010, N'CinemaDB đã có bảng. Vui lòng kiểm tra lại cơ sở dữ liệu trước khi khởi tạo.', 1;
 
 BEGIN TRY
     BEGIN TRANSACTION;
