@@ -376,8 +376,11 @@ namespace Cinema
                 _cboRoom.DisplayMember = nameof(CinemaRoomDTO.Name);
                 _cboRoom.ValueMember = nameof(CinemaRoomDTO.Id);
                 _cboRoom.DataSource = data.Rooms;
-                var options = _rows.DistinctBy(row => row.MovieId).OrderBy(row => row.Movie)
-                    .Select(row => new CinemaMovieDTO { Id = row.MovieId, Name = row.Movie }).ToList();
+                // Lọc được cả phim chưa có suất trong ngày và phim ngừng chiếu có lịch cũ.
+                var history = _rows.DistinctBy(row => row.MovieId)
+                    .Select(row => new CinemaMovieDTO { Id = row.MovieId, Name = row.Movie });
+                var options = data.Movies.UnionBy(history, movie => movie.Id)
+                    .OrderBy(movie => movie.Name).ThenBy(movie => movie.Id).ToList();
                 options.Insert(0, new CinemaMovieDTO { Name = "Tất cả phim" });
                 _cboFilterMovie.DisplayMember = nameof(CinemaMovieDTO.Name);
                 _cboFilterMovie.ValueMember = nameof(CinemaMovieDTO.Id);
@@ -408,7 +411,10 @@ namespace Cinema
         {
             _editing = null;
             _txtMaSuat.Clear();
-            if (_cboMovie.Items.Count > 0) _cboMovie.SelectedIndex = 0;
+            if (_ready && _cboFilterMovie.SelectedItem is CinemaMovieDTO { Id: > 0 } filter)
+                _cboMovie.SelectedValue = filter.Id;
+            else if (_cboMovie.Items.Count > 0)
+                _cboMovie.SelectedIndex = 0;
             if (_cboRoom.Items.Count > 0) _cboRoom.SelectedIndex = 0;
             _dtpDate.Value = _dtpFilterDate.Value.Date;
             _dtpStart.Value = _dtpDate.Value.AddHours(18);
@@ -469,7 +475,7 @@ namespace Cinema
         {
             if (_cboMovie.SelectedItem is not CinemaMovieDTO movie || _cboRoom.SelectedItem is not CinemaRoomDTO room)
             {
-                MessageBox.Show(this, "Chọn phim đang chiếu và phòng hoạt động có sơ đồ ghế.");
+                MessageBox.Show(this, "Chọn phim Đang chiếu hoặc Sắp chiếu và phòng hoạt động có sơ đồ ghế.");
                 return;
             }
             int id = _editing?.Id ?? 0;

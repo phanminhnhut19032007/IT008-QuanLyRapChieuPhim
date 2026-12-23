@@ -38,7 +38,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
 
     public List<CinemaMovieDTO> GetMovies() => database.Read("""
         SELECT MaPhim, TenPhim, ThoiLuong, NgayKhoiChieu FROM dbo.Phim
-        WHERE TrangThai = N'Đang chiếu' ORDER BY TenPhim, MaPhim;
+        WHERE TrangThai IN (N'Đang chiếu', N'Sắp chiếu') ORDER BY TenPhim, MaPhim;
         """, r => new CinemaMovieDTO
         {
             Id = r.GetInt32(0), Name = r.GetString(1), DurationMinutes = r.GetInt32(2),
@@ -83,7 +83,8 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
         const string eligibility = """
             @BatDau > DATEADD(HOUR, 7, GETUTCDATE())
             AND EXISTS (SELECT 1 FROM dbo.Phim WITH (HOLDLOCK)
-                WHERE MaPhim = @MaPhim AND TrangThai = N'Đang chiếu' AND ThoiLuong = @ThoiLuong
+                WHERE MaPhim = @MaPhim AND TrangThai IN (N'Đang chiếu', N'Sắp chiếu')
+                  AND ThoiLuong = @ThoiLuong
                   AND NgayKhoiChieu <= CONVERT(date, @BatDau))
             AND EXISTS (SELECT 1 FROM dbo.PhongChieu WITH (HOLDLOCK)
                 WHERE MaPhong = @MaPhong AND TrangThai = N'Hoạt động')
