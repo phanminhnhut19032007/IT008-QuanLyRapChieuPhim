@@ -278,34 +278,91 @@ namespace QuanLyRapChieuPhim.DAL
             return true;
         }
 
-        // 7. Xóa phim
-        public bool Delete(string maPhim, out string? previousPoster)
+        // 7. Xem trước và kiểm tra lại toàn bộ lịch của phim khi xác nhận xóa.
+        public MovieDeletionPlan? PreviewDelete(int id)
+        {
+            using var conn = new SqlConnection(DataProvider.Instance.GetConnectionString());
+            conn.Open();
+            return ReadDeletePlan(id, conn, null);
+        }
+
+        private static MovieDeletionPlan? ReadDeletePlan(int id, SqlConnection conn, SqlTransaction? transaction)
+        {
+            const string sql = @"
+                SELECT p.TenPhim, lc.MaLichChieu,
+                       CASE WHEN lc.TrangThai = N'Đã hủy' THEN 1
+                            WHEN lc.ThoiGianKetThuc <= DATEADD(HOUR, 7, GETUTCDATE()) THEN 2
+                            ELSE 0 END,
+                       (SELECT COUNT(*) FROM dbo.Ve AS v WHERE v.MaLichChieu = lc.MaLichChieu)
+                FROM dbo.Phim AS p
+                LEFT JOIN dbo.LichChieu AS lc ON lc.MaPhim = p.MaPhim
+                WHERE p.MaPhim = @MaPhim
+                ORDER BY lc.MaLichChieu;";
+            using var cmd = new SqlCommand(sql, conn, transaction);
+            cmd.Parameters.Add("@MaPhim", SqlDbType.Int).Value = id;
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read()) return null;
+
+            string title = reader.GetString(0);
+            var ids = new List<int>();
+            int cancelled = 0, ended = 0, active = 0, tickets = 0;
+            do
+            {
+                if (reader.IsDBNull(1)) continue; // Phim chưa có lịch.
+                ids.Add(reader.GetInt32(1));
+                switch (reader.GetInt32(2))
+                {
+                    case 1: cancelled++; break;
+                    case 2: ended++; break;
+                    default: active++; break;
+                }
+                tickets += reader.GetInt32(3);
+            } while (reader.Read());
+
+            return new MovieDeletionPlan(id, title, string.Join(",", ids), cancelled, ended, active, tickets);
+        }
+
+        public bool Delete(MovieDeletionPlan confirmed, out string? previousPoster)
         {
             previousPoster = null;
-            if (!int.TryParse(maPhim, out int id)
-                || id <= 0)
-                return false;
-
-            // Kiểm tra mọi suất chiếu ngay trong lệnh xóa, kể cả suất cũ và chưa bán vé.
-            string query = @"DELETE FROM dbo.Phim
-                             OUTPUT deleted.Poster
-                             WHERE MaPhim = @MaPhim
-                               AND NOT EXISTS (
-                                   SELECT 1 FROM dbo.LichChieu WITH (UPDLOCK, HOLDLOCK)
-                                   WHERE MaPhim = @MaPhim
-                               )";
-
-            SqlParameter[] parameters =
+            if (!confirmed.CanDelete || confirmed.MovieId <= 0) return false;
+            using var conn = new SqlConnection(DataProvider.Instance.GetConnectionString());
+            conn.Open();
+            // Chỉ giữ khóa sau khi người dùng đồng ý. Ngăn thêm suất hoặc vé trong lúc xóa.
+            using var transaction = conn.BeginTransaction(IsolationLevel.Serializable);
+            var current = ReadDeletePlan(confirmed.MovieId, conn, transaction);
+            if (current == null || !current.CanDelete || current != confirmed)
             {
-                new SqlParameter("@MaPhim", SqlDbType.Int)
-                {
-                    Value = id
-                }
-            };
+                transaction.Rollback();
+                return false;
+            }
 
-            var oldValue = DataProvider.Instance.ExecuteScalar(query, parameters);
-            previousPoster = oldValue as string;
-            return oldValue != null;
+            const string sql = @"
+                DELETE FROM dbo.LichChieu
+                WHERE MaPhim = @MaPhim
+                  AND (TrangThai = N'Đã hủy' OR ThoiGianKetThuc <= DATEADD(HOUR, 7, GETUTCDATE()))
+                  AND NOT EXISTS (SELECT 1 FROM dbo.Ve AS v
+                                  WHERE v.MaLichChieu = dbo.LichChieu.MaLichChieu);
+
+                IF @@ROWCOUNT <> @SoSuat RETURN;
+
+                DELETE FROM dbo.Phim_TheLoai WHERE MaPhim = @MaPhim;
+                DELETE FROM dbo.Phim
+                OUTPUT deleted.Poster
+                WHERE MaPhim = @MaPhim
+                  AND NOT EXISTS (SELECT 1 FROM dbo.LichChieu WHERE MaPhim = @MaPhim);";
+            using var cmd = new SqlCommand(sql, conn, transaction);
+            cmd.Parameters.Add("@MaPhim", SqlDbType.Int).Value = current.MovieId;
+            cmd.Parameters.Add("@SoSuat", SqlDbType.Int).Value = current.Cancelled + current.Ended;
+            var poster = cmd.ExecuteScalar();
+            if (poster == null) // DBNull.Value vẫn là một phim đã xóa, không có poster.
+            {
+                transaction.Rollback();
+                return false;
+            }
+            transaction.Commit();
+            previousPoster = poster as string;
+            return true;
         }
 
         // 8. Kiểm tra mã phim tồn tại

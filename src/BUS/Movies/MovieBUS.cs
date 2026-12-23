@@ -57,9 +57,11 @@ public sealed class MovieBUS
         }
     }
 
-    public bool Delete(string maPhim)
+    public MovieDeletionPlan? PreviewDelete(int id) => _dal.PreviewDelete(id);
+
+    public bool Delete(MovieDeletionPlan plan)
     {
-        if (!_dal.Delete(maPhim, out var previous)) return false;
+        if (!_dal.Delete(plan, out var previous)) return false;
         ImageStorage.Cleanup(ImageFolder.Posters, previous, null);
         return true;
     }
