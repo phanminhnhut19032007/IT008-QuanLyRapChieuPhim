@@ -9,6 +9,7 @@ internal class SeatView : Panel
 {
     private readonly Panel _canvas = new BufferedCanvas();
     private readonly List<Chair> _chairs = [];
+    // Mỗi nút giữ đúng đối tượng ghế đã đưa vào sơ đồ. HashSet giúp chọn cả hàng mà không đếm lặp ghế đã chọn.
     private readonly HashSet<CinemaSeatDTO> _selected = [];
     private int _rows, _columns, _pitch, _step, _left, _top;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -46,6 +47,7 @@ internal class SeatView : Panel
         var widths = legend.ColumnStyles.Cast<ColumnStyle>().Select(style => style.Width).ToArray();
         void ResizeLegend()
         {
+            // Khi khung hẹp, chia chú giải thành hai hàng và tăng cả chiều cao của ô chứa để tránh cắt chữ.
             bool compact = legend.ClientSize.Width < panel.LogicalToDeviceUnits(560);
             int columns = compact ? 3 : keys.Length;
             if (legend.ColumnCount == columns) return;
@@ -69,6 +71,7 @@ internal class SeatView : Panel
         ResizeLegend();
     }
 
+    // Mỗi lần đổi phòng hoặc tải lại suất, bỏ lựa chọn và nút cũ để chúng không mang theo dữ liệu của sơ đồ trước.
     internal void Render(IReadOnlyList<CinemaSeatDTO> seats)
     {
         _selected.Clear();
@@ -80,10 +83,12 @@ internal class SeatView : Panel
         _rows = _columns = 0;
         foreach (var seat in seats)
         {
+            // Lấy hàng và cột lớn nhất từ mã ghế. Đếm số nút sẽ làm lệch tọa độ nếu một hàng bị khuyết ghế.
             if (!CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int col)) continue;
             _rows = Math.Max(_rows, row);
             _columns = Math.Max(_columns, col);
             var chair = new Chair(seat, row, col, Editing) { TabIndex = _chairs.Count };
+            // Khách có thể bấm liên tiếp để chọn nhiều ghế. Admin có thể giữ Ctrl hoặc bật chế độ chọn nhiều.
             chair.Click += (_, _) => SelectSeat(seat, MultiSelect || chair.ControlAtPress ||
                 (ModifierKeys & Keys.Control) != 0);
             _chairs.Add(chair);
@@ -98,9 +103,11 @@ internal class SeatView : Panel
     internal void SelectSeat(CinemaSeatDTO seat, bool multiple)
     {
         if (!_chairs.Any(c => c.Seat == seat && c.Enabled)) return;
+        // Chọn đơn thay thế vùng chọn cũ. Khi chọn nhiều, bấm lại một ghế sẽ bỏ ghế đó khỏi tập đang chọn.
         if (!multiple) _selected.Clear();
         bool add = !_selected.Remove(seat);
         if (add) _selected.Add(seat);
+        // Hai nửa ghế đôi vẫn có mã riêng nhưng phải cùng được thêm hoặc cùng được bỏ khi bấm vào một nửa.
         if (_partners.TryGetValue(seat, out var partner))
         {
             if (add) _selected.Add(partner);
@@ -111,6 +118,7 @@ internal class SeatView : Panel
 
     protected void ExtendSelectionToRows(bool all = false)
     {
+        // Chốt các hàng đang chọn trước khi mở rộng vùng chọn để thao tác chỉ tác động lên những hàng đó.
         var rows = _chairs.Where(c => _selected.Contains(c.Seat)).Select(c => c.Row).ToHashSet();
         foreach (var chair in _chairs)
             if (chair.Enabled && (all || rows.Contains(chair.Row))) _selected.Add(chair.Seat);
@@ -128,6 +136,7 @@ internal class SeatView : Panel
         foreach (var chair in _chairs)
         {
             bool chosen = _selected.Contains(chair.Seat);
+            // Chỉ yêu cầu vẽ lại nút đổi trạng thái. Sau vòng lặp, form nhận một thông báo để cập nhật số ghế và tiền.
             if (chosen == chair.Chosen) continue;
             chair.Chosen = chosen;
             chair.Invalidate();
@@ -137,6 +146,7 @@ internal class SeatView : Panel
 
     internal void RefreshTypes()
     {
+        // Sau khi admin ghép hoặc tách ghế, phải tìm lại ghế cùng cặp theo vị trí mới.
         _partners.Clear();
         foreach (var chair in _chairs)
         {
@@ -144,6 +154,7 @@ internal class SeatView : Panel
             var partner = seat.Side == PairSide.None ? null :
                 _chairs.FirstOrDefault(c => seat.IsPartnerOf(c.Seat))?.Seat;
             if (partner != null) _partners[seat] = partner;
+            // Admin cần bấm được cả ô trống và ghế khóa để sửa. Khách chỉ chọn được ghế đôi khi cả hai chỗ đều còn bán được.
             chair.Enabled = Editing || (seat.Available && (seat.Side == PairSide.None || partner?.Available == true));
             chair.Visible = Editing || !seat.IsGap;
             string state = seat.IsGap ? "Ô trống" : seat.Blocked ? "Bảo trì" :
@@ -160,6 +171,7 @@ internal class SeatView : Panel
 
     private void Arrange()
     {
+        // Đổi kích thước vùng vẽ và thanh cuộn có thể kích hoạt bố trí lại khi lần tính trước chưa xong.
         if (_arranging || ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
         _arranging = true;
         _canvas.SuspendLayout();
@@ -168,19 +180,24 @@ internal class SeatView : Panel
             int Px(int value) => LogicalToDeviceUnits(value);
             // The panel has no border. Use its full size before accounting for either scrollbar.
             int w = Width, h = Height;
+            // Lối đi dọc chiếm gần một ô theo chiều ngang nhưng không làm tăng số cột hay thay đổi mã ghế.
             int aisle = CinemaSeatDTO.AisleColumn(_chairs.FirstOrDefault()?.Seat.AisleAfter, _columns);
             float slots = Math.Max(1, _columns) + (aisle == 0 ? 0 : .92f);
             int usable = Math.Min(w - Px(64), (int)(w * (w > Px(1400) ? .74 : .88)));
             // Reserve the arc, its label, and padding before sizing the seats.
+            // Bước cột bị giới hạn bởi cả chiều rộng và chiều cao còn lại sau khi dành chỗ cho màn chiếu.
+            // Giới hạn dưới giữ nút đủ lớn để bấm, giới hạn trên tránh ghế quá to khi phóng rộng cửa sổ.
             _pitch = Math.Clamp((int)Math.Min(usable / slots,
                 (h - Px(74)) / (.70f * Math.Max(1, _rows) + .06f * slots)), Px(32), Px(104));
             int aisleWidth = aisle == 0 ? 0 : (int)(_pitch * .92f);
             _gridWidth = _columns * _pitch + aisleWidth;
             ScreenWidth = Math.Max(Px(180), _gridWidth + Math.Min(Px(40), _gridWidth * .06f));
             int screenHeight = Px(70) + (int)ScreenRise;
+            // Bước hàng tính theo chiều cao còn lại và giữ trong khoảng 70–84% bước cột để ghế không bị kéo dài.
             _step = Math.Clamp((h - screenHeight) / Math.Max(1, _rows), (int)(_pitch * .70f), (int)(_pitch * .84f));
             int contentHeight = _rows * _step + screenHeight;
             int contentWidth = Math.Max(Px(230), _gridWidth + Px(64));
+            // Nếu đã chạm kích thước tối thiểu mà sơ đồ vẫn tràn, cho phép cuộn. Một thanh cuộn có thể làm thiếu chỗ cho chiều kia.
             bool scroll = contentWidth > w || contentHeight > h;
             if (AutoScroll && !scroll) AutoScrollPosition = Point.Empty;
             AutoScroll = scroll;
@@ -192,6 +209,7 @@ internal class SeatView : Panel
                 h = reducedHeight;
             }
             _canvas.Size = new Size(Math.Max(w - 1, contentWidth), Math.Max(h - 1, contentHeight));
+            // Căn giữa trên vùng vẽ thực tế, chừa phần cong của màn chiếu phía trên hàng A.
             _left = (_canvas.Width - _gridWidth) / 2;
             _top = (_canvas.Height - contentHeight) / 2 + Px(57) + (int)ScreenRise;
             int fontPixels = Math.Clamp((int)(_pitch * .245f), Px(10), Px(22));
@@ -205,7 +223,9 @@ internal class SeatView : Panel
             int gap = Math.Max(Px(4), _pitch / 6);
             foreach (var chair in _chairs)
             {
+                // Hàng và cột bắt đầu từ 1. Chỉ các cột phía sau lối đi mới cộng thêm chiều rộng lối đi.
                 int x = _left + (chair.Column - 1) * _pitch + (chair.Column > aisle ? aisleWidth : 0);
+                // Bỏ lề ở cạnh tiếp giáp để hai nút của một cặp nhìn như một ghế liền nhau.
                 int insetLeft = chair.Seat.Side == PairSide.Right ? 0 : gap / 2;
                 int insetRight = chair.Seat.Side == PairSide.Left ? 0 : gap - gap / 2;
                 chair.Bounds = new Rectangle(x + insetLeft, _top + (chair.Row - 1) * _step,
@@ -220,6 +240,7 @@ internal class SeatView : Panel
         }
     }
 
+    // Vẽ màn chiếu và nhãn hàng trên nền chung. Mỗi nút ghế tự vẽ phần bên trong bằng Chair.OnPaint.
     private void PaintTheater(object? sender, PaintEventArgs e)
     {
         var g = e.Graphics;
@@ -235,9 +256,12 @@ internal class SeatView : Panel
         }
         float width = ScreenWidth;
         float left = (w - width) / 2, right = w - left;
+        // Ở giữa đường Bézier bậc ba đối xứng, độ vồng bằng 3/4 độ nâng của hai điểm điều khiển.
+        // Nhân 4/3 để đỉnh cung cao đúng ScreenRise, luôn bằng 5,5% chiều rộng màn chiếu.
         float y = _top - LogicalToDeviceUnits(38), bend = ScreenRise * 4 / 3;
         using var arc = new GraphicsPath();
         arc.AddBezier(left, y, left + width / 3, y - bend, right - width / 3, y - bend, right, y);
+        // Khép bản sao của cung đến sát hàng đầu rồi tô mờ dần xuống dưới để tạo vùng ánh sáng.
         using var beam = (GraphicsPath)arc.Clone();
         beam.AddLine(right - width * .045f, _top, left + width * .045f, _top);
         beam.CloseFigure();
@@ -253,6 +277,7 @@ internal class SeatView : Panel
                 Positions = [0, .5f, 1]
             }
         };
+        // Chồng các nét mờ từ dày đến mảnh trước khi vẽ viền sáng rõ ở giữa.
         for (int thickness = 31; thickness > 7; thickness -= 3)
         {
             using var glow = new Pen(Color.FromArgb(8, 192, 212, 242), LogicalToDeviceUnits(thickness))
@@ -281,6 +306,7 @@ internal class SeatView : Panel
         }
     }
 
+    // Vẽ vào bộ đệm trước khi hiện lên màn hình để hạn chế nhấp nháy khi co giãn sơ đồ.
     private sealed class BufferedCanvas : Panel
     {
         internal BufferedCanvas() => DoubleBuffered = true;
@@ -303,6 +329,7 @@ internal class SeatView : Panel
             const int MK_CONTROL = 0x0008;
             if (m.Msg is WM_LBUTTONDOWN or WM_LBUTTONDBLCLK)
                 _controlAtPress = (m.WParam.ToInt64() & MK_CONTROL) != 0 || (ModifierKeys & Keys.Control) != 0;
+            // Click có thể chạy ngay trong base.WndProc khi nhả chuột. Chỉ xóa cờ Ctrl sau khi Click đã đọc xong.
             base.WndProc(ref m);
             if (m.Msg == WM_LBUTTONUP) _controlAtPress = false;
         }
@@ -320,6 +347,7 @@ internal class SeatView : Panel
             DoubleBuffered = true;
         }
 
+        // Giữ cơ chế nhận chuột và bàn phím của Button, còn hình ghế được vẽ bằng GDI+ theo kích thước hiện tại.
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -330,6 +358,7 @@ internal class SeatView : Panel
             var radius = new Size(d, d);
             var outline = Rectangle.Inflate(ClientRectangle, -1, -1);
             var cyan = Color.FromArgb(66, 226, 241);
+            // Ô trống chỉ hiện khung nét đứt trong chế độ sửa để admin có thể chọn và khôi phục vị trí này.
             if (Seat.IsGap)
             {
                 using var dash = new Pen(Chosen ? cyan : Color.FromArgb(99, 121, 149), Chosen ? 2 : 1)
@@ -339,6 +368,7 @@ internal class SeatView : Panel
                 return;
             }
 
+            // Ghế khóa hoặc không thể chọn ưu tiên màu tối. Khi chọn, khách thấy ghế xanh, admin vẫn thấy màu loại ghế kèm viền chọn.
             bool inactive = Seat.Blocked || !Enabled;
             var (top, bottom) = inactive ? (Color.FromArgb(51, 65, 85), Color.FromArgb(29, 39, 57)) :
                 Chosen && !_editing ? (Color.FromArgb(21, 201, 223), Color.FromArgb(5, 112, 141)) :
@@ -351,6 +381,7 @@ internal class SeatView : Panel
             if (Enabled && ClientRectangle.Contains(PointToClient(MousePosition)))
                 top = ControlPaint.Light(top, .28f);
 
+            // Ghế đôi chỉ có hai tay vịn ngoài. Phần tựa và đệm của mỗi nửa kéo đến sát đường ghép.
             bool left = Seat.Side != PairSide.Right, right = Seat.Side != PairSide.Left;
             int arm = d + 2, pad = Math.Max(2, d / 2);
             var back = Rectangle.FromLTRB(left ? arm : 1, pad, Width - (right ? arm : 1), Height - d * 2);
@@ -373,6 +404,7 @@ internal class SeatView : Panel
                     { DashStyle = Chosen ? DashStyle.Solid : DashStyle.Dash };
                 g.DrawRoundedRectangle(stroke, outline, radius);
             }
+            // Khách thấy dấu ! ở ghế bảo trì và dấu × ở chỗ không thể chọn khác. Admin cần mã ghế để xác định vị trí sửa.
             var text = Seat.Blocked && !_editing ? "!" : !Enabled ? "×" : Seat.Code;
             var label = new Rectangle(0, back.Y, Width, back.Height);
             label.Offset(0, 1);

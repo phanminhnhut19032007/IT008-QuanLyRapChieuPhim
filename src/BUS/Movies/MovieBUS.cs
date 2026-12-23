@@ -13,6 +13,21 @@ public sealed class MovieBUS
         => _dal.SearchMoviesAsync(keyword, status, cancellation);
 
     public bool Insert(Movie movie, ImageUpload? poster = null) => Save(movie, poster, _dal.Insert);
+    public bool TryUpdate(Movie movie, ImageUpload? poster, out string warning)
+    {
+        warning = string.Empty;
+        try
+        {
+            return Update(movie, poster);
+        }
+        catch (Exception error) when (error is ReleaseDateConflictException or MovieDurationConflictException)
+        {
+            // Save đã hoàn tác cả ảnh vừa tải lên nếu có.
+            warning = error.Message;
+            return false;
+        }
+    }
+
     public bool Update(Movie movie, ImageUpload? poster = null)
     {
         string? previous = null;
@@ -42,9 +57,11 @@ public sealed class MovieBUS
         }
     }
 
-    public bool Delete(string maPhim)
+    public MovieDeletionPlan? PreviewDelete(int id) => _dal.PreviewDelete(id);
+
+    public bool Delete(MovieDeletionPlan plan)
     {
-        if (!_dal.Delete(maPhim, out var previous)) return false;
+        if (!_dal.Delete(plan, out var previous)) return false;
         ImageStorage.Cleanup(ImageFolder.Posters, previous, null);
         return true;
     }

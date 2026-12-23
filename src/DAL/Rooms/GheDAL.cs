@@ -5,6 +5,8 @@ namespace Cinema.DAL.SqlServer;
 
 public sealed class GheDAL(SqlCinemaDatabase database)
 {
+    // Lấy toàn bộ sơ đồ phòng của suất đã chọn. LEFT JOIN giữ cả ghế chưa bán và chỉ đối chiếu vé của đúng suất này.
+    // Giá mỗi chỗ gồm giá cơ bản của suất và phụ thu riêng của ghế.
     public List<CinemaSeatDTO> GetForShowtime(int showtimeId) => database.Read("""
         SELECT g.MaGhe, g.TenGhe, g.LoaiGhe, g.PhuThu, g.ViTriDoi, g.BiKhoa, g.BoTrong, g.LoiDiSauCot,
                l.GiaVeCoBan + g.PhuThu, v.MaVe
@@ -15,6 +17,7 @@ public sealed class GheDAL(SqlCinemaDatabase database)
         {
             var seat = PhongChieuDAL.ReadSeat(reader);
             seat.Price = reader.GetDecimal(8);
+            // Có mã vé ở kết quả nối nghĩa là ghế này đã bán cho suất đang xem.
             seat.Sold = !reader.IsDBNull(9);
             return seat;
         }, Int("@MaLichChieu", showtimeId));

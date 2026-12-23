@@ -17,7 +17,7 @@ namespace QuanLyRapChieuPhim.DAL
                     SELECT
                         v.MaVe,
                         g.TenGhe AS SoGhe,
-                        p.TenPhim,
+                        COALESCE(v.TenPhimLucDat, p.TenPhim) AS TenPhim,
                         hd.NgayLap AS NgayMuaVe,
                         lc.ThoiGianBatDau AS ThoiGianChieu,
                         v.GiaVe,

@@ -30,6 +30,7 @@ public sealed partial class ucDongDichVu : UserControl
     private void BtnGiamSoLuong_Click(object? sender, EventArgs e) => ChangeQuantity(-1);
     private void BtnTangSoLuong_Click(object? sender, EventArgs e) => ChangeQuantity(1);
 
+    // Giới hạn mỗi món từ 0 đến 999. Giảm về 0 sẽ loại món khỏi báo giá ở frmBanVe.ReadQuote.
     private void ChangeQuantity(int delta)
     {
         Quantity = Math.Clamp(Quantity + delta, 0, 999);
@@ -37,6 +38,7 @@ public sealed partial class ucDongDichVu : UserControl
         btnGiamSoLuong.Enabled = Quantity > 0;
         btnTangSoLuong.Enabled = Quantity < 999;
         tlpDongDichVu.BackColor = Quantity > 0 ? CinemaTheme.Raised : BackColor;
+        // Báo cho form đặt vé tính lại tiền bắp nước, tổng đơn và số điểm có thể đổi.
         QuantityChanged?.Invoke(this, EventArgs.Empty);
     }
 

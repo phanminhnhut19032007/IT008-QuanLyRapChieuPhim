@@ -49,21 +49,27 @@ public sealed class LichChieuBUS
         return start.AddMinutes(duration);
     }
 
-    public void Save(int id, int movieId, int roomId, DateTime start, DateTime previewEnd, decimal price)
+    // Trả về thông báo cho form khi lịch không hợp lệ, chuỗi rỗng khi lưu thành công.
+    public string Save(int id, int movieId, int roomId, DateTime start, DateTime previewEnd, decimal price)
     {
         EnsureAdmin();
         if (id < 0 || movieId <= 0 || roomId <= 0)
-            throw new ArgumentException("Chọn phim và phòng có sơ đồ ghế.");
+            return "Chọn phim và phòng có sơ đồ ghế.";
         CinemaValidation.CheckMoney(price, 0.01m, "Giá vé");
+        var movie = _showtimes.GetMovies().SingleOrDefault(m => m.Id == movieId);
+        if (movie == null)
+            return "Phim không còn khả dụng. Hãy tải lại danh sách.";
+        if (movie.StartsBeforeRelease(start))
+            return $"Phim “{movie.Name}” khởi chiếu ngày {movie.ReleaseDate:dd/MM/yyyy}. " +
+                $"Không thể xếp suất ngày {start:dd/MM/yyyy}. Hãy chọn ngày khởi chiếu hoặc ngày sau đó.";
+
         // Giữ độ chính xác đến phút như bộ chọn giờ trên form.
         if (start.Ticks % TimeSpan.TicksPerMinute != 0 || start <= _showtimes.ServerNow())
-            throw new ArgumentException("Chọn giờ bắt đầu trong tương lai, chính xác đến phút.");
+            return "Chọn giờ bắt đầu trong tương lai, chính xác đến phút.";
 
-        var movie = _showtimes.GetMovies().SingleOrDefault(m => m.Id == movieId)
-            ?? throw new InvalidOperationException("Phim không còn khả dụng.");
         var end = CalculateEnd(start, movie.DurationMinutes);
         if (previewEnd != end)
-            throw new InvalidOperationException("Thời lượng phim đã đổi. Hãy mở lại màn hình xếp lịch.");
+            return "Thời lượng phim đã đổi. Hãy mở lại màn hình xếp lịch.";
 
         var showtime = new CinemaShowtimeDTO
         {
@@ -71,16 +77,24 @@ public sealed class LichChieuBUS
         };
 
         if (_showtimes.HasConflict(showtime))
-            throw new InvalidOperationException("Trùng suất chiếu hoặc chưa đủ 15 phút dọn phòng.");
+            return $"Trùng suất chiếu hoặc chưa đủ {CleanupMinutes} phút dọn phòng. Hãy chọn giờ hoặc phòng khác.";
         if (!SqlCinemaDatabase.WithMessage(() => _showtimes.Save(showtime, movie.DurationMinutes)))
-            throw new InvalidOperationException("Suất, phim hoặc phòng đã thay đổi. Suất có vé đã bán không thể sửa.");
+            return "Suất, phim hoặc phòng đã thay đổi. Hãy tải lại lịch và kiểm tra ngày khởi chiếu, giờ chiếu và vé đã bán.";
+        return string.Empty;
     }
 
-    public void Cancel(int id)
+    public DateTime ServerNow()
     {
         EnsureAdmin();
-        if (id <= 0 || !SqlCinemaDatabase.WithMessage(() => _showtimes.Cancel(id)))
-            throw new InvalidOperationException("Chỉ hủy suất sắp chiếu chưa bán vé.");
+        return _showtimes.ServerNow();
+    }
+
+    // Suất không còn đủ điều kiện là kết quả nghiệp vụ bình thường.
+    // DAL vẫn kiểm tra giờ, trạng thái và vé trong cùng câu UPDATE.
+    public bool TryCancel(int id)
+    {
+        EnsureAdmin();
+        return id > 0 && SqlCinemaDatabase.WithMessage(() => _showtimes.Cancel(id));
     }
 
     private void EnsureAdmin()

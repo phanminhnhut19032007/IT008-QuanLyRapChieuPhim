@@ -141,14 +141,14 @@ namespace QuanLyRapChieuPhim.BUS
             if (doiAnh) ImageStorage.Cleanup(ImageFolder.Avatars, previousAvatar, khachHang.DuongDanAnhDaiDien);
         }
 
-        public void CapNhatTrangThaiTaiKhoan(string tenDangNhap, bool trangThai)
+        public bool ThuDoiTrangThaiTaiKhoan(int maKH, string tenDangNhap, bool trangThaiCu)
         {
-            if (string.IsNullOrWhiteSpace(tenDangNhap))
-                throw new ArgumentException("Khách hàng chưa liên kết tài khoản.", nameof(tenDangNhap));
+            if (maKH <= 0)
+                throw new ArgumentOutOfRangeException(nameof(maKH), "Mã khách hàng không hợp lệ.");
+            if (string.IsNullOrWhiteSpace(tenDangNhap) || tenDangNhap.Length > 50)
+                throw new ArgumentException("Tên đăng nhập không hợp lệ.", nameof(tenDangNhap));
 
-            int soDongCapNhat = khachHangDAL.CapNhatTrangThaiTaiKhoan(tenDangNhap.Trim(), trangThai);
-            if (soDongCapNhat == 0)
-                throw new InvalidOperationException("Không tìm thấy tài khoản khách hàng để cập nhật.");
+            return khachHangDAL.DoiTrangThaiTaiKhoan(maKH, tenDangNhap, trangThaiCu) == 1;
         }
     }
 }

@@ -22,6 +22,7 @@ public sealed partial class frmBanVe : CinemaForm
         InitializeComponent();
     }
 
+    // Trang chủ có thể mở thẳng một suất bằng mã. Khi đi từ lịch chiếu, form còn nhận các suất cùng phim để chuyển giờ.
     public frmBanVe(DatVeBUS booking, int showtimeId) : this(booking, showtimeId, [])
     {
     }
@@ -42,6 +43,7 @@ public sealed partial class frmBanVe : CinemaForm
         pnlDanhSachBapNuoc.SizeChanged += (_, _) => FitCatalog();
         FitReceipt();
         _seats = new SeatView();
+        // SeatView tự xử lý chọn và bỏ chọn cả cặp trước khi báo cho form tính lại giỏ hàng.
         _seats.SelectionChanged += () =>
         {
             if (_showtime is not null) UpdateTotal();
@@ -84,6 +86,7 @@ public sealed partial class frmBanVe : CinemaForm
         else if (ConfirmReset()) ReturnToMenu();
     }
 
+    // Hai bước dùng chung một form để khách quay lại chọn ghế mà vẫn giữ số lượng bắp nước đã chọn.
     private void ShowStep(bool payment)
     {
         _payment = payment;
@@ -101,6 +104,7 @@ public sealed partial class frmBanVe : CinemaForm
 
     private async Task Reload()
     {
+        // Xóa lựa chọn, điểm đổi và báo giá cũ trước khi tải. Nếu suất mới không đọc được, khách không thể trả tiền theo dữ liệu cũ.
         _showtime = null;
         usePoints.Value = 0;
         lblTenPhim.Text = "Đang tải suất chiếu…";
@@ -120,6 +124,7 @@ public sealed partial class frmBanVe : CinemaForm
             button.Enabled = false;
 
         var id = _showtimeId;
+        // Đọc lại suất, sơ đồ của đúng suất đó, danh sách món đang bán và số dư điểm của khách đang đăng nhập.
         if (!await Work(() => (_booking.Showtime(id), _booking.GetSeats(id), _booking.GetServices(), _booking.GetBalance()),
                 data =>
                 {
@@ -140,11 +145,13 @@ public sealed partial class frmBanVe : CinemaForm
         lblThongTinSuat.Text = $"{showtime.Start:dd/MM/yyyy}   ·   {showtime.Start:HH:mm} – {showtime.End:HH:mm}   ·   {showtime.Room}";
         BuildShowtimeButtons();
         _seats.Render(seats);
+        // Đếm từ các nút còn chọn được để loại cả trường hợp một nửa ghế đôi bị khóa hoặc đã bán.
         var free = _seats.AvailableSeats.ToList();
         lblChonGhe.Text = free.Count == 0 ? "Suất này không còn ghế trống" :
             $"01    CHỌN GHẾ    ·    {free.Count} chỗ trống";
         string PriceKey(string type)
         {
+            // Chú giải báo giá theo cặp nên nhân đôi giá một chỗ. Khi tính đơn, BUS cộng từng chỗ đúng một lần.
             var prices = seats.Where(s => !s.IsGap && !s.Blocked && s.Type == type)
                 .Select(s => s.Price * (s.Side == PairSide.None ? 1 : 2)).Distinct().Order().ToList();
             string name = type == "Đôi" ? "Đôi / cặp" : type;
@@ -155,6 +162,7 @@ public sealed partial class frmBanVe : CinemaForm
         key1.Text = PriceKey("VIP");
         keyPair.Text = PriceKey("Đôi");
 
+        // Mỗi món có bộ chọn số lượng riêng. Mọi thay đổi đều cập nhật chung tiền vé, tiền món và hạn mức đổi điểm.
         foreach (var item in services)
         {
             var choice = new ucDongDichVu(item);
@@ -208,6 +216,7 @@ public sealed partial class frmBanVe : CinemaForm
             button.AccessibleName = $"{(active ? "Suất đã chọn, " : "")}{slot.Start:HH:mm}, {slot.Room}";
             button.Click += async (_, _) =>
             {
+                // Dù cùng phim, suất khác có thể khác phòng, giá và ghế trống. Hỏi trước khi bỏ giỏ hàng và tải lại.
                 if ((slot.Id == _showtimeId && _showtime is not null) || !ConfirmReset())
                     return;
                 _showtimeId = slot.Id;
@@ -218,6 +227,7 @@ public sealed partial class frmBanVe : CinemaForm
         FitShowtimes();
     }
 
+    // Chuyển lựa chọn từ các control thành dữ liệu gửi BUS. Món đưa về số lượng 0 tự rời khỏi đơn.
     private CinemaOrderDTO ReadQuote() => _booking.Quote(
         _showtime ?? throw new InvalidOperationException("Chọn suất chiếu trước khi thanh toán."),
         _seats.Selected.OrderBy(s => CinemaSeatCode.Display(s.Name), StringComparer.Ordinal).ToList(),
@@ -230,8 +240,10 @@ public sealed partial class frmBanVe : CinemaForm
     {
         try
         {
+            // Đổi giới hạn có thể làm WinForms hạ số điểm đang dùng và phát sinh ValueChanged. Chặn việc tính lồng nhau.
             _updating = true;
             var gross = _seats.Selected.Sum(s => s.Price) + _services.Sum(s => s.Quantity * s.Service.Price);
+            // Số điểm đổi không vượt số dư và giá trị đơn trước giảm. Tính giới hạn mới trước khi đọc lại báo giá.
             int maximum = ThanhVien.DiemToiDa(_balance, gross);
             usePoints.Maximum = maximum;
             usePoints.Enabled = maximum > 0;
@@ -244,6 +256,7 @@ public sealed partial class frmBanVe : CinemaForm
             lstVeDangChon.Items.Clear();
             foreach (var seat in quote.Seats)
             {
+                // Gộp hai chỗ thành một dòng từ nửa trái. Bỏ qua nửa phải vì giá của nó đã được cộng vào dòng này.
                 if (seat.Side == PairSide.Right) continue;
                 var partner = seat.Side == PairSide.Left ? quote.Seats.First(seat.IsPartnerOf) : null;
                 string code = partner is null ? seat.Code : $"{seat.Code} + {partner.Code}";
@@ -261,6 +274,7 @@ public sealed partial class frmBanVe : CinemaForm
             lblTongTien.Text = $"Tổng cộng    {CinemaTheme.Amount(quote.Total)}";
             btnNext.Enabled = btnClear.Enabled = quote.Seats.Count > 0;
         }
+        // Nếu dữ liệu không hợp lệ hoặc phép tính vượt giới hạn, dừng ở bước hiện tại để khách sửa lại giỏ hàng.
         catch (Exception error) when (error is ArgumentException or ArithmeticException)
         {
             lblTongTien.Text = error is ArithmeticException ? "Tổng tiền vượt phạm vi hỗ trợ." : error.Message;
@@ -292,13 +306,16 @@ public sealed partial class frmBanVe : CinemaForm
     {
         var order = ReadQuote();
         using var review = new frmBookingDetails(order);
+        // Màn kiểm tra chỉ trả về quyết định của khách. Chỉ gọi BUS ghi đơn khi khách xác nhận và form vẫn còn mở.
         if (await review.ShowInsideAsync(this) != DialogResult.OK || IsDisposed) return;
         if (await Work(() => _booking.Pay(order), id => InvoiceId = id))
         {
+            // Trả mã hóa đơn cho màn đã mở form này để màn đó đọc lại dữ liệu và xuất vé điện tử.
             DialogResult = DialogResult.OK;
             if (!TopLevel) ReturnToMenu();
             return;
         }
+        // Nếu thanh toán không báo thành công, tải lại trạng thái ghế, món và điểm trước lần đặt tiếp theo.
         await Reload();
     }
 
@@ -313,6 +330,7 @@ public sealed partial class frmBanVe : CinemaForm
         var grid = tlpDanhSachBapNuoc;
         if (grid.Controls.Count == 0) return;
         int available = pnlDanhSachBapNuoc.Width - SystemInformation.VerticalScrollBarWidth;
+        // Sắp lại từ một đến ba cột tùy chiều rộng, dùng lại các control hiện có để giữ số lượng món.
         int columns = Math.Clamp(available / LogicalToDeviceUnits(475), 1, Math.Min(3, grid.Controls.Count));
         int rows = (grid.Controls.Count + columns - 1) / columns;
         if (grid.ColumnCount == columns && grid.RowStyles.Count == rows) return;

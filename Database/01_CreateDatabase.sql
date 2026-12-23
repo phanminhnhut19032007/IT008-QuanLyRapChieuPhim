@@ -1,8 +1,8 @@
-﻿-- 01 • Khởi tạo CinemaDB cho dự án quản lý rạp chiếu phim.
--- SQL Server local sẽ tạo CinemaDB nếu chưa có. Trên Azure SQL, kết nối
--- trực tiếp tới CinemaDB trống đã tạo sẵn. Chạy toàn bộ file bằng SSMS.
--- Đã có dữ liệu thì dùng 03_UpdateDatabase.sql. Cài mới xong có thể chạy
--- 02_DemoData.sql để thêm phim, poster, phòng, ghế và suất chiếu mẫu.
+﻿-- Khởi tạo CinemaDB cho hệ thống quản lý rạp chiếu phim.
+-- Chạy toàn bộ file một lần trong SSMS trước khi mở ứng dụng.
+-- Trên SQL Server local, script tạo CinemaDB nếu chưa có.
+-- Trên Azure SQL, kết nối trực tiếp tới CinemaDB trống đã tạo sẵn.
+-- Sau khi khởi tạo, có thể chạy 02_DemoData.sql để thêm dữ liệu mẫu.
 
 IF SERVERPROPERTY('EngineEdition') <> 5 AND DB_ID(N'CinemaDB') IS NULL
     EXEC(N'CREATE DATABASE [CinemaDB]');
@@ -19,13 +19,12 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 IF EXISTS (SELECT 1 FROM sys.tables WHERE is_ms_shipped = 0)
-    THROW 51010, N'CinemaDB đã có bảng. Hãy kiểm tra database và dùng 03_UpdateDatabase.sql để nâng cấp.', 1;
+    THROW 51010, N'CinemaDB đã có bảng. Script khởi tạo chỉ dùng cho cơ sở dữ liệu trống.', 1;
 
 BEGIN TRY
     BEGIN TRANSACTION;
 
-    -- Tạo bảng và ràng buộc.
-    -- 1. Bảng Tài khoản đăng nhập
+    -- 1. Tài khoản và khách hàng
     CREATE TABLE dbo.TaiKhoan (
         TenDangNhap VARCHAR(50) PRIMARY KEY,
         MatKhauHash VARCHAR(256) NOT NULL,
@@ -33,7 +32,6 @@ BEGIN TRY
         TrangThai BIT NOT NULL DEFAULT 1 -- 1: Hoạt động, 0: Khóa
     );
 
-    -- 2. Bảng Khách hàng
     CREATE TABLE dbo.KhachHang (
         MaKH INT IDENTITY(1,1) PRIMARY KEY,
         HoTen NVARCHAR(100) NOT NULL,
@@ -49,13 +47,12 @@ BEGIN TRY
         DiemChoThuHoi INT NOT NULL DEFAULT 0 CHECK (DiemChoThuHoi >= 0)
     );
 
-    -- 3. Bảng Thể loại phim
+    -- 2. Phim và thể loại
     CREATE TABLE dbo.TheLoai (
         MaTheLoai INT IDENTITY(1,1) PRIMARY KEY,
         TenTheLoai NVARCHAR(100) NOT NULL UNIQUE
     );
 
-    -- 4. Bảng Phim
     CREATE TABLE dbo.Phim (
         MaPhim INT IDENTITY(1,1) PRIMARY KEY,
         TenPhim NVARCHAR(200) NOT NULL,
@@ -69,14 +66,14 @@ BEGIN TRY
         MoTa NVARCHAR(MAX) NULL
     );
 
-    -- 5. Bảng trung gian Phim_TheLoai (Quan hệ N-N)
     CREATE TABLE dbo.Phim_TheLoai (
         MaPhim INT NOT NULL FOREIGN KEY REFERENCES dbo.Phim(MaPhim) ON DELETE CASCADE,
         MaTheLoai INT NOT NULL FOREIGN KEY REFERENCES dbo.TheLoai(MaTheLoai) ON DELETE CASCADE,
         PRIMARY KEY (MaPhim, MaTheLoai)
     );
 
-    -- 6. Bảng Phòng chiếu
+    -- 3. Phòng, ghế và lịch chiếu
+    -- Lối đi dọc áp dụng cho cả phòng. Giá trị dương chỉ cột cuối cùng trước khoảng cách giữa hai dãy ghế.
     CREATE TABLE dbo.PhongChieu (
         MaPhong INT IDENTITY(1,1) PRIMARY KEY,
         TenPhong NVARCHAR(50) NOT NULL UNIQUE,
@@ -85,7 +82,7 @@ BEGIN TRY
         TrangThai NVARCHAR(50) NOT NULL DEFAULT N'Hoạt động' -- Hoạt động / Bảo trì
     );
 
-    -- 7. Bảng Ghế từng phòng
+    -- Mỗi vị trí có mã riêng trong phòng. Ô bỏ trống vẫn giữ tọa độ, còn ghế bị khóa vẫn là ghế của phòng.
     CREATE TABLE dbo.Ghe (
         MaGhe INT IDENTITY(1,1) PRIMARY KEY,
         MaPhong INT NOT NULL FOREIGN KEY REFERENCES dbo.PhongChieu(MaPhong) ON DELETE CASCADE,
@@ -99,7 +96,6 @@ BEGIN TRY
         CONSTRAINT UQ_Phong_TenGhe UNIQUE (MaPhong, TenGhe)
     );
 
-    -- 8. Bảng Lịch chiếu (Suất chiếu)
     CREATE TABLE dbo.LichChieu (
         MaLichChieu INT IDENTITY(1,1) PRIMARY KEY,
         MaPhim INT NOT NULL FOREIGN KEY REFERENCES dbo.Phim(MaPhim),
@@ -111,7 +107,8 @@ BEGIN TRY
         CONSTRAINT CHK_ThoiGianChieu CHECK (ThoiGianKetThuc > ThoiGianBatDau)
     );
 
-    -- 9. Bảng Dịch vụ (Bắp & Nước)
+    -- 4. Dịch vụ, hóa đơn và vé
+    -- Ngừng bán để ẩn món khỏi màn đặt vé mà vẫn giữ thông tin tham chiếu từ hóa đơn cũ.
     CREATE TABLE dbo.DichVu (
         MaDichVu INT IDENTITY(1,1) PRIMARY KEY,
         TenDichVu NVARCHAR(100) NOT NULL,
@@ -122,7 +119,7 @@ BEGIN TRY
         TrangThai BIT NOT NULL DEFAULT 1 -- 1: Đang bán, 0: Ngừng bán
     );
 
-    -- 10. Bảng Hóa đơn đặt vé & dịch vụ
+    -- Lưu riêng tiền vé, dịch vụ, tiền giảm và số điểm để đối chiếu với báo giá và xử lý biến động điểm sau này.
     CREATE TABLE dbo.HoaDon (
         MaHoaDon INT IDENTITY(1,1) PRIMARY KEY,
         NgayLap DATETIME NOT NULL CONSTRAINT DF_HoaDon_NgayLap_VN DEFAULT (DATEADD(HOUR, 7, GETUTCDATE())),
@@ -138,7 +135,7 @@ BEGIN TRY
         CONSTRAINT CK_HoaDon_TongTien CHECK (TongTien = TienVe + TienDichVu - GiamGia)
     );
 
-    -- 11. Bảng Vé xem phim đã đặt
+    -- Lưu thông tin lúc thanh toán để vé và hóa đơn vẫn đúng khi danh mục thay đổi.
     CREATE TABLE dbo.Ve (
         MaVe INT IDENTITY(1,1) PRIMARY KEY,
         MaLichChieu INT NOT NULL FOREIGN KEY REFERENCES dbo.LichChieu(MaLichChieu),
@@ -146,20 +143,24 @@ BEGIN TRY
         MaHoaDon INT NOT NULL FOREIGN KEY REFERENCES dbo.HoaDon(MaHoaDon) ON DELETE CASCADE,
         GiaVe DECIMAL(18,2) NOT NULL CHECK (GiaVe >= 0),
         LoaiGheLucDat NVARCHAR(20) NULL,
+        TenPhimLucDat NVARCHAR(200) NULL,
+        TenPhongLucDat NVARCHAR(50) NULL,
+        -- Cùng một ghế được bán ở nhiều suất. Nếu hai giao dịch cùng ghi một chỗ của cùng suất, ràng buộc này chỉ cho phép một vé.
         CONSTRAINT UQ_SuatChieu_Ghe UNIQUE (MaLichChieu, MaGhe) -- Chống đặt trùng ghế trong 1 suất
     );
 
-    -- 12. Bảng Chi tiết dịch vụ (Bắp nước mua kèm hóa đơn)
+    -- Mỗi món xuất hiện một lần trong hóa đơn. Thành tiền tính theo số lượng và đơn giá lúc mua nên không đổi khi danh mục tăng giá.
     CREATE TABLE dbo.ChiTietDichVu (
         MaHoaDon INT NOT NULL FOREIGN KEY REFERENCES dbo.HoaDon(MaHoaDon) ON DELETE CASCADE,
         MaDichVu INT NOT NULL FOREIGN KEY REFERENCES dbo.DichVu(MaDichVu),
         SoLuong INT NOT NULL CHECK (SoLuong > 0),
         DonGiaBan DECIMAL(18,2) NOT NULL CHECK (DonGiaBan >= 0),
         ThanhTien AS (SoLuong * DonGiaBan) PERSISTED,
+        TenDichVuLucDat NVARCHAR(100) NULL,
         PRIMARY KEY (MaHoaDon, MaDichVu)
     );
 
-    -- Chỉ mục cho lịch chiếu, lịch sử đặt vé và tra cứu hóa đơn.
+    -- 5. Chỉ mục cho lịch chiếu và lịch sử đặt vé
     CREATE NONCLUSTERED INDEX IX_LichChieu_MaPhong_ThoiGian
     ON dbo.LichChieu (MaPhong, ThoiGianBatDau)
     INCLUDE (ThoiGianKetThuc);
@@ -173,8 +174,9 @@ BEGIN TRY
     CREATE NONCLUSTERED INDEX IX_Ve_MaHoaDon
     ON dbo.Ve (MaHoaDon);
 
-    -- Mỗi định nghĩa dưới đây cần một batch riêng. sp_executesql giữ các
-    -- batch trong cùng giao dịch để có thể hoàn tác toàn bộ khi một bước lỗi.
+    -- 6. Kiểu bảng truyền danh sách ghế và dịch vụ vào thủ tục thanh toán
+    -- sp_executesql tách từng định nghĩa thành một batch trong cùng giao dịch khởi tạo.
+    -- Khóa chính loại trừ mã lặp trong mỗi danh sách. Ứng dụng gửi mã và số lượng, giá do thủ tục đọc lại.
     EXEC sys.sp_executesql N'CREATE TYPE dbo.DanhSachGheDat AS TABLE
     (
         MaGhe INT NOT NULL PRIMARY KEY
@@ -186,7 +188,8 @@ BEGIN TRY
         SoLuong INT NOT NULL
     );';
 
-    -- Lịch chiếu và khoảng nghỉ 15 phút giữa các suất.
+    -- 7. Kiểm tra lịch chiếu và bảo vệ các suất đã bán vé
+    -- Suất đã hủy không giữ phòng. Các suất còn lại phải cách nhau ít nhất 15 phút.
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.trg_ChongTrungLichChieu
     ON dbo.LichChieu
     AFTER INSERT, UPDATE
@@ -200,8 +203,9 @@ BEGIN TRY
             JOIN dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
                 ON i.MaPhong = lc.MaPhong
                 AND i.MaLichChieu <> lc.MaLichChieu
-            WHERE
-                i.ThoiGianBatDau < DATEADD(MINUTE, 15, lc.ThoiGianKetThuc)
+            WHERE i.TrangThai <> N''Đã hủy''
+                AND lc.TrangThai <> N''Đã hủy''
+                AND i.ThoiGianBatDau < DATEADD(MINUTE, 15, lc.ThoiGianKetThuc)
                 AND lc.ThoiGianBatDau < DATEADD(MINUTE, 15, i.ThoiGianKetThuc)
         )
             THROW 50001, N''Lịch chiếu bị trùng hoặc không đủ thời gian dọn phòng!'', 1;
@@ -223,6 +227,7 @@ BEGIN TRY
             SELECT 1
             FROM dbo.LichChieu
             WHERE MaPhong = @MaPhong
+                AND TrangThai <> N''Đã hủy''
                 AND (
                     @MaLichChieu IS NULL
                     OR MaLichChieu <> @MaLichChieu
@@ -263,7 +268,8 @@ BEGIN TRY
         END;
     END;';
 
-    -- Sơ đồ phòng, trạng thái ghế và loại ghế tại thời điểm bán vé.
+    -- 8. Sơ đồ phòng, trạng thái ghế và kiểm tra ghế khi bán vé
+    -- Hai màn sơ đồ dùng chung cách nhận biết ghế đôi qua ViTriDoi. Khi đặt vé, GheDAL nối thêm vé theo từng suất để biết chỗ đã bán.
     EXEC sys.sp_executesql N'CREATE VIEW dbo.vw_SoDoGhe
     AS
         SELECT g.MaGhe, g.MaPhong, g.TenGhe, g.PhuThu, g.ViTriDoi, g.BiKhoa, g.BoTrong, p.LoiDiSauCot,
@@ -318,6 +324,7 @@ BEGIN TRY
         ORDER BY g.TenGhe;
     END;';
 
+    -- Hai khóa ngoại riêng chỉ đảm bảo ghế và suất tồn tại. Trigger còn đối chiếu xem chúng có thuộc cùng phòng hay không.
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.trg_KiemTraGheThuocPhong
     ON dbo.Ve
     AFTER INSERT, UPDATE
@@ -340,6 +347,7 @@ BEGIN TRY
         END;
     END;';
 
+    -- So sánh phòng trước và sau cập nhật để ngăn việc chuyển một ghế đã có vé sang phòng khác.
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.trg_KhongChuyenGheDaBan
     ON dbo.Ghe
     AFTER UPDATE
@@ -368,6 +376,9 @@ BEGIN TRY
         END;
     END;';
 
+    -- Kiểm tra toàn bộ các dòng vừa thêm trong inserted. Hai nửa phải cùng hóa đơn, suất, phòng và hàng, ở hai cột liền nhau.
+    -- Phép trừ 3 cho ViTriDoi đổi phía 1 thành 2 và ngược lại. Vì vậy phải thêm hai vé trong cùng một lệnh INSERT.
+    -- Nếu hợp lệ, lưu loại ghế lúc bán để việc đổi loại sau này không làm sai vé cũ.
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.trg_KiemTraViTriGhe
     ON dbo.Ve AFTER INSERT
     AS
@@ -391,7 +402,9 @@ BEGIN TRY
         JOIN dbo.vw_SoDoGhe g ON g.MaGhe = v.MaGhe;
     END;';
 
-    -- Điểm thành viên và thanh toán theo giờ Việt Nam.
+    -- 9. Điểm thành viên và thanh toán
+    -- Cộng tác động của hóa đơn mới rồi trừ tác động của bản cũ theo từng khách. Chỉ tính bản đã thanh toán có ghi số điểm cộng.
+    -- Khi hoàn tiền, điểm đã dùng được trả lại và điểm đã tích từ đơn đó bị thu hồi.
     EXEC sys.sp_executesql N'CREATE TRIGGER dbo.trg_DiemHoaDon
     ON dbo.HoaDon
     AFTER INSERT, UPDATE
@@ -419,6 +432,11 @@ BEGIN TRY
         CROSS APPLY (SELECT Tong.ThayDoi + kh.DiemTichLuy - kh.DiemChoThuHoi AS Du) so;
     END;';
 
+    -- Giữ khóa khi kiểm tra suất, khách và vé để hai lượt thanh toán không cùng dùng một chỗ hoặc cùng tiêu một số dư điểm.
+    -- Đối chiếu số dòng sau khi lấy giá để không bỏ sót ghế sai phòng hay món đã ngừng bán. Mỗi điểm đổi giảm 100 đồng,
+    -- cứ đủ 10.000 đồng thực trả thì hóa đơn có mã khách hàng được tính một điểm.
+    -- Hóa đơn, điểm, vé và món nằm trong cùng giao dịch. Nếu có lỗi, CATCH hoàn tác giao dịch còn mở và báo lại cho DAL.
+    -- Khi DAL đã mở giao dịch ngoài, COMMIT ở đây chỉ giảm mức lồng. DAL còn đối chiếu tổng tiền và điểm trước khi chốt.
     EXEC sys.sp_executesql N'CREATE PROCEDURE dbo.usp_ThanhToanDatVe
         @MaLichChieu INT,
         @MaKH INT,
@@ -435,6 +453,8 @@ BEGIN TRY
             BEGIN TRANSACTION;
 
             DECLARE @MaPhong INT;
+            DECLARE @TenPhimLucDat NVARCHAR(200);
+            DECLARE @TenPhongLucDat NVARCHAR(50);
             DECLARE @MaHoaDon INT;
             DECLARE @GiaVeCoBan DECIMAL(18,2);
             DECLARE @TienVe DECIMAL(18,2);
@@ -445,8 +465,12 @@ BEGIN TRY
             -- 1. Kiểm tra suất chiếu
             SELECT
                 @MaPhong = lc.MaPhong,
+                @TenPhimLucDat = ph.TenPhim,
+                @TenPhongLucDat = p.TenPhong,
                 @GiaVeCoBan = lc.GiaVeCoBan
             FROM dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
+            JOIN dbo.Phim ph WITH (HOLDLOCK)
+                ON lc.MaPhim = ph.MaPhim
             JOIN dbo.PhongChieu p WITH (HOLDLOCK)
                 ON lc.MaPhong = p.MaPhong
             WHERE lc.MaLichChieu = @MaLichChieu
@@ -522,14 +546,16 @@ BEGIN TRY
             DECLARE @DichVuMua TABLE
             (
                 MaDichVu INT PRIMARY KEY,
+                TenDichVuLucDat NVARCHAR(100) NOT NULL,
                 SoLuong INT,
                 DonGiaBan DECIMAL(18,2)
             );
 
             INSERT INTO @DichVuMua
-                (MaDichVu, SoLuong, DonGiaBan)
+                (MaDichVu, TenDichVuLucDat, SoLuong, DonGiaBan)
             SELECT
                 dv.MaDichVu,
+                dv.TenDichVu,
                 ds.SoLuong,
                 dv.DonGia
             FROM @DanhSachDichVu ds
@@ -597,12 +623,16 @@ BEGIN TRY
                 MaLichChieu,
                 MaGhe,
                 MaHoaDon,
+                TenPhimLucDat,
+                TenPhongLucDat,
                 GiaVe
             )
             SELECT
                 @MaLichChieu,
                 MaGhe,
                 @MaHoaDon,
+                @TenPhimLucDat,
+                @TenPhongLucDat,
                 GiaVe
             FROM @VeMua;
 
@@ -611,12 +641,14 @@ BEGIN TRY
             (
                 MaHoaDon,
                 MaDichVu,
+                TenDichVuLucDat,
                 SoLuong,
                 DonGiaBan
             )
             SELECT
                 @MaHoaDon,
                 MaDichVu,
+                TenDichVuLucDat,
                 SoLuong,
                 DonGiaBan
             FROM @DichVuMua;
@@ -637,7 +669,7 @@ BEGIN TRY
         END CATCH;
     END;';
 
-    -- Tài khoản mặc định của bản demo. Chỉ tạo khi cài mới.
+    -- 10. Tài khoản quản trị và khách hàng mẫu
     INSERT INTO dbo.TaiKhoan (TenDangNhap, MatKhauHash, Quyen, TrangThai) VALUES
     ('admin', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', N'Admin', 1),
     ('khachhang1', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', N'KhachHang', 1);

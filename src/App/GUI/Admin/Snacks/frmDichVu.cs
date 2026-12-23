@@ -87,6 +87,7 @@ public sealed partial class frmDichVu : CinemaForm
     }
 
     private void BtnBack_Click(object? sender, EventArgs e) => ReturnToMenu();
+    // Khi đổ dữ liệu từ bảng sang form, các sự kiện đổi giá trị cũng chạy. Chỉ đánh dấu chưa lưu khi admin tự thay đổi.
     private void MarkDirty(object? sender, EventArgs e)
     {
         if (!_binding) _dirty = true;
@@ -113,6 +114,7 @@ public sealed partial class frmDichVu : CinemaForm
 
     private async void BtnThemDichVu_Click(object? sender, EventArgs e)
     {
+        // Nếu đang xem món cũ, lần bấm đầu chuyển sang ô nhập trống. Khi đã ở chế độ thêm, nút này mới lưu món mới.
         if (_editing is null)
         {
             await Save();
@@ -136,6 +138,7 @@ public sealed partial class frmDichVu : CinemaForm
             await Reload(clear: true);
     }
 
+    // Ảnh mặc định dùng đường dẫn null để chọn ảnh theo tên món. Nút Xóa ảnh đặt chuỗi rỗng để ẩn hẳn ảnh.
     private void BtnAnhMacDinh_Click(object? sender, EventArgs e)
     {
         _pendingImage = null;
@@ -154,6 +157,7 @@ public sealed partial class frmDichVu : CinemaForm
 
     private static string Code(CinemaServiceDTO item) => $"DV{item.Id:000}";
 
+    // Tách dấu tiếng Việt trước khi so khớp. Chữ đ cần thay riêng để tìm được cả khi gõ không dấu.
     private static string SearchKey(string value) => new string(value.Normalize(NormalizationForm.FormD)
         .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
         .ToArray()).Replace('đ', 'd').Replace('Đ', 'D');
@@ -165,6 +169,7 @@ public sealed partial class frmDichVu : CinemaForm
         if (ConfirmDiscard())
             ApplyService(row);
         else
+            // Đợi bảng xử lý xong sự kiện đổi ô rồi chọn lại món cũ nếu admin chưa muốn bỏ phần đang sửa.
             BeginInvoke(() => ApplyFilter(_editing?.Id, preserveEditor: true));
     }
 
@@ -187,6 +192,7 @@ public sealed partial class frmDichVu : CinemaForm
     private void BindCatalog(List<CinemaServiceDTO> rows, bool details, bool clear, int? selectedId)
     {
         _binding = true;
+        // Nếu bảng dịch vụ thiếu cột loại hoặc mô tả, chỉ hiển thị loại suy ra từ tên và khóa phần nhập chưa lưu được.
         _details = details;
         cboLoai.Enabled = details;
         txtMoTa.ReadOnly = !details;
@@ -194,6 +200,7 @@ public sealed partial class frmDichVu : CinemaForm
             : "Cần cập nhật CSDL để nhập mô tả.";
         _catalog = rows;
         dgvDichVu.DataSource = null;
+        // Giải phóng ảnh của lần tải trước và lưu ảnh thu nhỏ theo mã món để không phải đọc lại file mỗi lần bảng vẽ ô.
         DisposeThumbnails();
         foreach (var row in rows)
             _images[row.Id] = SnackImages.Load(row.ImagePath, row.Name);
@@ -207,6 +214,7 @@ public sealed partial class frmDichVu : CinemaForm
         string query = SearchKey(txtTimDichVu.Text.Trim());
         int state = cboLocTrangThai.SelectedIndex;
         bool Matches(string value) => SearchKey(value).Contains(query, StringComparison.OrdinalIgnoreCase);
+        // Kết hợp trạng thái, loại và từ khóa trên danh mục đã tải. Từ khóa có thể khớp tên, mã hiển thị hoặc mô tả.
         var visible = _catalog.Where(row =>
             (state == 0 || row.Active == (state == 1))
             && (cboLocLoai.SelectedIndex == 0 || row.Category == cboLocLoai.Text)
@@ -220,6 +228,7 @@ public sealed partial class frmDichVu : CinemaForm
         lblCount.Text = $"Hiển thị {visible.Count} / {_catalog.Count} dịch vụ    ·    {visible.Count(row => row.Active)} đang bán";
         _binding = false;
         var row = index < 0 ? null : visible[index];
+        // Khi lọc làm ẩn món đang sửa, giữ nội dung chưa lưu trong khung nhập để tránh mất thay đổi.
         if (!preserveEditor || (!_dirty && _editing != row)) ApplyService(row);
     }
 
@@ -292,6 +301,7 @@ public sealed partial class frmDichVu : CinemaForm
 
         try
         {
+            // Ảnh vừa chọn mới dùng để xem trước. Chỉ chuyển ảnh sang BUS khi admin lưu món.
             _pendingImage = ImageHelper.SelectImage(dialog.FileName, out var preview);
             _dirty = true;
             SnackImages.Replace(picAnhDichVu, preview);
@@ -312,6 +322,7 @@ public sealed partial class frmDichVu : CinemaForm
         };
         int id = 0;
         var picture = _pendingImage;
+        // BUS trả về mã thật kể cả khi thêm mới. Dùng mã đó chọn lại món sau khi tải danh mục từ database.
         if (await Work(() => _services.Save(data, picture), savedId => id = savedId))
         {
             data.Id = id;

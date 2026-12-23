@@ -9,11 +9,13 @@ public sealed partial class frmPhongChieu : CinemaForm
 {
     private readonly PhongChieuBUS _rooms = null!;
     private readonly AdminSeatView _map = new();
+    // _saved giữ dữ liệu lúc tải để đối chiếu khi lưu. Mọi thao tác trên sơ đồ chỉ sửa bản nháp _working.
     private IReadOnlyList<CinemaSeatDTO> _saved = [];
     private List<CinemaSeatDTO> _working = [];
     private bool _dirty;
     private int _loadedIndex = -1;
     private bool _bindingRooms;
+    private int _roomFilter;
     private bool _layoutLoaded;
     private bool _updatingAisle;
     private (decimal Rows, decimal Columns, decimal VipRows) _renderedSize;
@@ -25,6 +27,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         InitializeComponent();
         ButtonIcons.Attach(btnDong, ButtonIcons.Back);
         ButtonIcons.Attach(btnThemPhong, ButtonIcons.Add);
+        ButtonIcons.Attach(btnXoaPhong, ButtonIcons.Delete);
         ButtonIcons.Attach(btnCapNhatPhong, ButtonIcons.Edit);
         ButtonIcons.Attach(btnLamMoiPhong, ButtonIcons.Refresh);
         ButtonIcons.Attach(btnXemTruoc, ButtonIcons.Grid);
@@ -42,10 +45,18 @@ public sealed partial class frmPhongChieu : CinemaForm
         btnTatCa.Click += (_, _) => _map.SelectAll();
         btnGheDoi.Click += (_, _) => ChangeSeats("Đôi", nudPhuThuDoi.Value);
         btnKhoa.Click += (_, _) => ToggleBlocked();
+        // Bỏ trống giữ lại ô để có thể đổi thành ghế sau này. Xóa ghế loại hẳn vị trí khỏi bản nháp.
         btnLoiDi.Click += (_, _) => ChangeSeats("Thường", 0, gap: true);
         btnXoaGhe.Click += (_, _) => DeleteSeats();
         cboLoiDi.SelectedIndexChanged += (_, _) => ChangeAisle();
         cboTrangThaiPhong.SelectedIndex = 0;
+        cboLocPhong.SelectedIndex = 0;
+        cboLocPhong.SelectionChangeCommitted += async (_, _) =>
+        {
+            if (ConfirmDiscard())
+                await LoadRooms(SelectedRoom?.Id, filter: cboLocPhong.SelectedIndex);
+            if (!IsDisposed && !Disposing) cboLocPhong.SelectedIndex = _roomFilter;
+        };
         SeatView.FitLegend(tlpSoDo, legend, 34);
         pnlSoDoGhe.Controls.Add(_map);
         _map.SelectionChanged += UpdateActions;
@@ -54,7 +65,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         btnBoChon.Click += (_, _) => _map.ClearSelection();
         chkChonNhieu.CheckedChanged += (_, _) => _map.MultiSelect = chkChonNhieu.Checked;
         foreach (var button in new[] { btnChonHang, btnBoChon, btnThuong, btnVip, btnLuuSoDo,
-            btnCapNhatPhong, btnXemTruoc, btnTaiLaiSoDo, btnTatCa, btnGheDoi, btnKhoa, btnLoiDi, btnXoaGhe })
+            btnCapNhatPhong, btnXoaPhong, btnXemTruoc, btnTaiLaiSoDo, btnTatCa, btnGheDoi, btnKhoa, btnLoiDi, btnXoaGhe })
         {
             var color = button.BackColor;
             button.EnabledChanged += (_, _) =>
@@ -110,6 +121,7 @@ public sealed partial class frmPhongChieu : CinemaForm
     private async void LstPhongChieu_SelectedIndexChanged(object? sender, EventArgs e)
     {
         if (_bindingRooms || _rooms is null) return;
+        // Nếu admin muốn giữ bản nháp, chọn lại phòng cũ và chặn sự kiện phát sinh khi gán lại chỉ số.
         if (!ConfirmDiscard())
         {
             _bindingRooms = true;
@@ -130,7 +142,8 @@ public sealed partial class frmPhongChieu : CinemaForm
         var bounds = Rectangle.Inflate(e.Bounds, -2, -3);
         e.Graphics.FillRectangle(background, bounds);
 
-        int countWidth = LogicalToDeviceUnits(59), statusWidth = LogicalToDeviceUnits(85);
+        int countWidth = LogicalToDeviceUnits(59), statusWidth = LogicalToDeviceUnits(
+            room.Status == PhongChieuBUS.Retired ? 121 : 85);
         const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
             TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
         var name = new Rectangle(bounds.Left + 6, bounds.Top, bounds.Width - countWidth - statusWidth - 6, bounds.Height);
@@ -139,18 +152,28 @@ public sealed partial class frmPhongChieu : CinemaForm
             new Rectangle(name.Right, bounds.Top, countWidth, bounds.Height), selected ? Color.White : CinemaTheme.Muted, flags);
         TextRenderer.DrawText(e.Graphics, room.Status, e.Font,
             new Rectangle(bounds.Right - statusWidth, bounds.Top, statusWidth, bounds.Height),
-            room.Status == "Bảo trì" ? CinemaTheme.Accent : Color.LightGreen, flags);
+            room.Status switch
+            {
+                PhongChieuBUS.Retired => Color.LightSalmon,
+                "Bảo trì" => CinemaTheme.Accent,
+                _ => Color.LightGreen
+            }, flags);
         if ((e.State & DrawItemState.Focus) != 0)
             e.DrawFocusRectangle();
     }
 
-    private async Task LoadRooms(int? roomId = null, string? chosenName = null)
+    private async Task LoadRooms(int? roomId = null, string? chosenName = null, int? filter = null)
     {
         bool loaded = await Work(_rooms.GetAll, rooms =>
         {
             _bindingRooms = true;
             try
             {
+                // Lọc theo trạng thái ngay trên danh sách vừa tải. Ưu tiên chọn lại phòng cũ hoặc phòng vừa thêm.
+                _roomFilter = filter ?? _roomFilter;
+                cboLocPhong.SelectedIndex = _roomFilter;
+                if (_roomFilter == 0) rooms.RemoveAll(r => r.Status == PhongChieuBUS.Retired);
+                if (_roomFilter == 1) rooms.RemoveAll(r => r.Status != PhongChieuBUS.Retired);
                 lstPhongChieu.DataSource = rooms;
                 int index = rooms.FindIndex(room => room.Id == roomId || room.Name == chosenName);
                 lstPhongChieu.SelectedIndex = index >= 0 ? index : rooms.Count > 0 ? 0 : -1;
@@ -165,23 +188,98 @@ public sealed partial class frmPhongChieu : CinemaForm
             await LoadLayout(updateRoomFields: true);
     }
 
+    // Nút Cập nhật ghi tên và trạng thái phòng. Sơ đồ có bước lưu riêng vì cần kiểm tra từng vị trí và vé đã bán.
     private async Task SaveRoom(bool update)
     {
+        var room = update ? SelectedRoom : null;
+        if (update && room is null) return;
+        string name = txtTenPhong.Text.Trim();
+        string status = cboTrangThaiPhong.Text;
+        // Ngừng hoạt động cần kiểm tra lịch và xác nhận riêng, nên phải lưu thay đổi tên trước.
+        if (status == PhongChieuBUS.Retired)
+        {
+            if (room is null)
+                MessageBox.Show(this, "Chọn Hoạt động hoặc Bảo trì khi thêm phòng.");
+            else if (room.Status == PhongChieuBUS.Retired)
+                MessageBox.Show(this, "Chọn Hoạt động hoặc Bảo trì để mở lại phòng.");
+            else if (name != room.Name)
+                MessageBox.Show(this, "Hãy lưu tên phòng trước khi ngừng hoạt động.");
+            else
+                await RetireRoom(room);
+            return;
+        }
         if (!ConfirmDiscard()) return;
-        int id = update ? SelectedRoom?.Id ?? 0 : 0;
-        if (update && id == 0)
+        if (await Work(() => _rooms.Save(room?.Id ?? 0, name, status, room?.Status)))
+            await LoadRooms(room?.Id, update ? null : name, _roomFilter == 1 ? 0 : _roomFilter);
+    }
+
+    private async void BtnXoaPhong_Click(object? sender, EventArgs e)
+    {
+        if (SelectedRoom is not { } room || room.Status == PhongChieuBUS.Retired) return;
+        // Chỉ xóa hẳn phòng chưa từng có lịch. Nếu đã có lịch, chuyển sang quy trình ngừng hoạt động để giữ lịch sử.
+        if (room.HasShowtimes)
+        {
+            await RetireRoom(room);
+            return;
+        }
+
+        string question = $"Xóa vĩnh viễn phòng “{room.Name}” (mã {room.Id}) " +
+            $"và toàn bộ sơ đồ ghế ({room.SeatCount} ghế)?";
+        if (_dirty) question += "\nCác thay đổi chưa lưu trên sơ đồ cũng sẽ bị mất.";
+        if (MessageBox.Show(this, question, "Xác nhận xóa phòng", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             return;
 
-        string name = txtTenPhong.Text;
-        string status = cboTrangThaiPhong.Text;
-        if (await Work(() => _rooms.Save(id, name, status)))
-            await LoadRooms(update ? id : null, update ? null : name.Trim());
+        bool deleted = false;
+        if (!await Work(() => _rooms.TryDelete(room), result => deleted = result)
+            || IsDisposed || Disposing) return;
+        if (!deleted)
+        {
+            MessageBox.Show(this,
+                "Phòng đã thay đổi, không còn tồn tại hoặc có dữ liệu liên quan. Bấm Tải lại để kiểm tra.",
+                "Không thể xóa phòng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _dirty = false;
+        await LoadRooms();
+    }
+
+    private async Task RetireRoom(CinemaRoomDTO room)
+    {
+        // Còn suất chưa hủy và chưa kết thúc thì chưa cho ngừng phòng. DAL sẽ kiểm tra lại sau khi admin xác nhận.
+        if (room.HasOpenShowtimes)
+        {
+            MessageBox.Show(this, $"Phòng “{room.Name}” còn suất đang chiếu hoặc sắp chiếu. " +
+                "Hãy kiểm tra lịch chiếu. Nếu suất vừa kết thúc, bấm Tải lại.",
+                "Chưa thể ngừng hoạt động", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        string question = $"Ngừng hoạt động phòng “{room.Name}” (mã {room.Id})?\n" +
+            "Phòng sẽ ẩn khỏi danh sách mặc định. Sơ đồ đã lưu, lịch chiếu và vé vẫn được giữ lại.";
+        if (_dirty) question += "\nCác chỉnh sửa sơ đồ chưa lưu sẽ bị bỏ.";
+        if (MessageBox.Show(this, question, "Xác nhận ngừng hoạt động", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+
+        bool retired = false;
+        if (!await Work(() => _rooms.TryRetire(room), result => retired = result)
+            || IsDisposed || Disposing) return;
+        if (!retired)
+        {
+            MessageBox.Show(this, "Phòng đã thay đổi hoặc vừa có thêm lịch chiếu. Hãy bấm Tải lại.",
+                "Chưa thể ngừng hoạt động", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        _dirty = false;
+        await LoadRooms(filter: 0);
     }
 
     private async Task LoadLayout(bool updateRoomFields)
     {
         var room = SelectedRoom;
         _loadedIndex = lstPhongChieu.SelectedIndex;
+        // Xóa sơ đồ cũ và tạm khóa công cụ sửa để tránh lưu nhầm ghế của phòng trước nếu tải phòng mới thất bại.
         _dirty = false;
         _working = [];
         _saved = [];
@@ -191,14 +289,14 @@ public sealed partial class frmPhongChieu : CinemaForm
         if (updateRoomFields)
         {
             txtTenPhong.Text = room?.Name ?? "";
-            cboTrangThaiPhong.SelectedIndex = room?.Status == "Bảo trì" ? 1 : 0;
+            cboTrangThaiPhong.SelectedItem = room?.Status ?? "Hoạt động";
         }
 
         if (room is null)
         {
             _saved = [];
             lblThongTinPhong.Text = "Chọn phòng chiếu";
-            lblTrangThaiSoDo.Text = "Thêm phòng để tạo sơ đồ.";
+            lblTrangThaiSoDo.Text = _roomFilter == 1 ? "Chưa có phòng ngừng hoạt động." : "Thêm phòng để tạo sơ đồ.";
             return;
         }
 
@@ -214,12 +312,14 @@ public sealed partial class frmPhongChieu : CinemaForm
     {
         _layoutLoaded = false;
         _saved = seats;
+        // Sao chép từng ghế vì chỉ sao chép danh sách sẽ khiến hai bản cùng trỏ vào một đối tượng ghế.
         _working = seats.Select(s => s.Copy()).ToList();
         int rows = 0, columns = 0;
         var regular = new HashSet<int>();
         var positions = new HashSet<(int, int)>();
         foreach (var seat in seats)
         {
+            // Hai mã như A1 và A01 cùng nằm ở một ô. Dừng chế độ sửa nếu tọa độ bị trùng hoặc không đọc được.
             if (!CinemaSeatCode.TryGetPosition(seat.Name, out int row, out int column)
                 || !positions.Add((row, column)))
             {
@@ -232,19 +332,25 @@ public sealed partial class frmPhongChieu : CinemaForm
         }
         nudSoHang.Value = rows == 0 ? 8 : rows;
         nudGheMoiHang.Value = columns == 0 ? 15 : columns;
+        // Chỉ tính dãy hàng VIP liên tiếp ở cuối phòng, tính từ sau hàng cuối có ít nhất một vị trí khác VIP.
         nudSoHangVip.Value = rows - regular.DefaultIfEmpty(0).Max();
         nudPhuThuVip.Value = seats.FirstOrDefault(s => s.Type == "VIP")?.Surcharge ?? 30000;
         nudPhuThuDoi.Value = seats.FirstOrDefault(s => s.Type == "Đôi")?.Surcharge ?? 20000;
         ConfigureAisle((int)nudGheMoiHang.Value, seats.FirstOrDefault()?.AisleAfter);
         _renderedSize = Dimensions;
-        _layoutLoaded = true;
+        _layoutLoaded = SelectedRoom?.Status != PhongChieuBUS.Retired;
         _dirty = false;
         _map.Render(_working);
     }
 
     private void UpdateActions()
     {
+        bool retired = SelectedRoom?.Status == PhongChieuBUS.Retired;
         btnCapNhatPhong.Enabled = btnTaiLaiSoDo.Enabled = SelectedRoom is not null;
+        btnXoaPhong.Enabled = SelectedRoom is not null && !retired;
+        txtTenPhong.ReadOnly = retired;
+        btnThemPhong.Enabled = !retired;
+        _map.Enabled = !retired;
         btnXemTruoc.Enabled = nudSoHang.Enabled = nudGheMoiHang.Enabled = cboLoiDi.Enabled =
             nudSoHangVip.Enabled = nudPhuThuVip.Enabled = nudPhuThuDoi.Enabled = _layoutLoaded;
         int count = _map.Selected.Count;
@@ -255,6 +361,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         btnKhoa.Enabled = selected && _map.Selected.Any(s => !s.IsGap);
         btnKhoa.Text = btnKhoa.Enabled && _map.Selected.All(s => s.IsGap || s.Blocked) ? "Mở khóa" : "Ghế hỏng";
         btnGheDoi.Enabled = selected && _map.Selected.All(s => !s.Blocked);
+        // Nếu thông số tạo sơ đồ khác bản đang hiển thị, phải tạo lại hoặc trả về thông số cũ trước khi lưu.
         bool needsPreview = _layoutLoaded && _renderedSize != Dimensions;
         btnLuuSoDo.Enabled = _layoutLoaded && _dirty && !needsPreview;
         int split = CinemaSeatDTO.AisleColumn(SelectedAisle, (int)nudGheMoiHang.Value);
@@ -262,6 +369,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         lblCauHinh.Text = $"02    TẠO SƠ ĐỒ   ·   {nudSoHang.Value * nudGheMoiHang.Value:0} VỊ TRÍ";
         lblQuick.Text = selected ? $"03    ĐANG CHỌN   ·   {count} VỊ TRÍ" : "03    CÔNG CỤ CHỈNH SỬA";
         btnLuuSoDo.Text = "Lưu sơ đồ";
+        // Đếm theo chỗ ngồi nên một cặp chiếm hai chỗ. Tách riêng ghế khóa để tránh tính lặp trong từng loại.
         int gaps = _working.Count(s => s.IsGap);
         int total = _working.Count - gaps;
         int vip = _working.Count(s => s.Type == "VIP" && !s.Blocked);
@@ -273,6 +381,11 @@ public sealed partial class frmPhongChieu : CinemaForm
         lblHong.Text = $"! Hỏng ({locked})";
         lblTrong.Text = $"□ Trống ({gaps})";
         lblChon.Text = $"■ Đang chọn ({count})";
+        if (retired)
+        {
+            lblTrangThaiSoDo.Text = "Để mở lại phòng, chọn Hoạt động rồi bấm Cập nhật.";
+            return;
+        }
         if (!_layoutLoaded) return;
         lblThongTinPhong.Text = $"{SelectedRoom?.Name}   ·   {total} ghế";
         if (needsPreview)
@@ -330,6 +443,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         int? after = SelectedAisle;
         if (after == _working[0].AisleAfter) return;
         int aisle = CinemaSeatDTO.AisleColumn(after, columns);
+        // Lối đi sau cột chứa nửa trái sẽ chia đôi một cặp. Khôi phục lựa chọn cũ trước khi báo cho admin.
         if (after >= columns || _working.Any(s => s.Side == PairSide.Left
             && CinemaSeatCode.TryGetPosition(s.Name, out _, out int c) && c == aisle))
         {
@@ -346,6 +460,7 @@ public sealed partial class frmPhongChieu : CinemaForm
 
     private void ChangeSeats(string type, decimal price, bool gap = false)
     {
+        // Sắp theo mã chuẩn A01, A02… để việc ghép cặp từ trái sang phải không phụ thuộc thứ tự bấm chuột.
         var selected = _map.Selected.OrderBy(s => CinemaSeatCode.Display(s.Name), StringComparer.Ordinal).ToList();
         if (selected.Count == 0) return;
         if (gap && !_working.Except(selected).Any(s => !s.IsGap))
@@ -356,6 +471,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         if (type == "Đôi")
         {
             int aisle = CinemaSeatDTO.AisleColumn(_working[0].AisleAfter, LayoutColumns);
+            // Kiểm tra toàn bộ vùng chọn trước khi sửa. Mỗi nhóm hai ô phải đủ hai chỗ cùng hàng, sát nhau và cùng phía lối đi.
             for (int i = 0; i < selected.Count; i += 2)
             {
                 CinemaSeatCode.TryGetPosition(selected[i].Name, out int row, out int col);
@@ -370,6 +486,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         for (int i = 0; i < selected.Count; i++)
         {
             var seat = selected[i];
+            // Mỗi cặp nhận một nửa trái và một nửa phải. Đổi sang loại khác sẽ xóa dấu ghép trên từng chỗ.
             var side = type != "Đôi" ? PairSide.None : i % 2 == 0 ? PairSide.Left : PairSide.Right;
             if (seat.Type == type && seat.Surcharge == price && seat.IsGap == gap && seat.Side == side) continue;
             seat.Type = type;
@@ -379,12 +496,14 @@ public sealed partial class frmPhongChieu : CinemaForm
             seat.Surcharge = price;
             _dirty = true;
         }
+        // Cập nhật liên kết giữa hai nửa và vẽ lại ngay trên các nút đang có để giữ vùng chọn.
         _map.RefreshTypes();
         UpdateActions();
     }
 
     private void ToggleBlocked()
     {
+        // Nếu còn ghế sử dụng được trong vùng chọn thì khóa tất cả ghế thật. Khi tất cả đã khóa thì mở lại.
         bool block = _map.Selected.Any(s => !s.IsGap && !s.Blocked);
         foreach (var seat in _map.Selected.Where(s => !s.IsGap))
             seat.Blocked = block;
@@ -405,6 +524,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         int aisle = CinemaSeatDTO.AisleColumn(_working[0].AisleAfter, before);
         _working.RemoveAll(selected.Contains);
         int columns = LayoutColumns;
+        // Khi xóa hết cột ngoài cùng, giữ lối đi cũ nếu vẫn nằm trong phòng, nếu không thì bỏ lối đi.
         if (before != columns)
         {
             int after = aisle < columns ? aisle : 0;
@@ -425,6 +545,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         if (!e.Cancel && e.CloseReason == CloseReason.UserClosing && !ConfirmDiscard()) e.Cancel = true;
     }
 
+    // Tạo lại theo kích thước và số hàng VIP sẽ thay thế cả những ghế đã chỉnh riêng trong bản nháp.
     private void Preview()
     {
         try
@@ -448,11 +569,13 @@ public sealed partial class frmPhongChieu : CinemaForm
     private async Task SaveLayout()
     {
         if (SelectedRoom is not { } room || !_layoutLoaded || !_dirty || Dimensions != _renderedSize) return;
+        // So theo tọa độ đã chuẩn hóa để đếm đúng vị trí bị xóa kể cả khi tên cũ thiếu số 0 ở đầu.
         var retained = _working.Select(s => CinemaSeatCode.Display(s.Name)).ToHashSet();
         int removed = _saved.Count(s => !retained.Contains(CinemaSeatCode.Display(s.Name)));
         if (removed > 0 && MessageBox.Show(this, $"Lưu sơ đồ sẽ xóa {removed} ghế khỏi {room.Name}. Tiếp tục?",
             "Xác nhận lưu", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
             MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        // Gửi cả bản gốc và bản nháp cho BUS. Sau khi lưu thành công, đọc lại số ghế và mã do SQL Server cấp.
         if (await Work(() => _rooms.SaveLayout(room.Id, _saved, _working)))
         {
             _dirty = false;

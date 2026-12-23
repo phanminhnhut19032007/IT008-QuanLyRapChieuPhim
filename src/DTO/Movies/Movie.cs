@@ -2,6 +2,12 @@
 
 namespace Cinema.Model
 {
+    public sealed record MovieDeletionPlan(int MovieId, string Title, string ShowtimeIds,
+        int Cancelled, int Ended, int Active, int Tickets)
+    {
+        public bool CanDelete => Active == 0 && Tickets == 0;
+    }
+
     public class Movie
     {
         public string id { get; set; }

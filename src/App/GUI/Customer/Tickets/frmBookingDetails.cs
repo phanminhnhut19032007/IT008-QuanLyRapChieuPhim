@@ -12,6 +12,7 @@ public sealed class frmBookingDetails : CinemaForm
     private readonly Font heading = new("Segoe UI", 14, FontStyle.Bold);
     private readonly Font bold = new("Segoe UI", 10, FontStyle.Bold);
 
+    // Chuyển báo giá thành dữ liệu xem trước cho cùng một bố cục. Mỗi ghế tạo một dòng tạm, chưa có vé hay hóa đơn nào được ghi.
     public frmBookingDetails(CinemaOrderDTO order) : this(new CinemaInvoiceDTO
     {
         PaymentMethod = "Tiền mặt", SeatTotal = order.SeatTotal, ServiceTotal = order.ServiceTotal,
@@ -28,6 +29,7 @@ public sealed class frmBookingDetails : CinemaForm
 
     public frmBookingDetails(CinemaInvoiceDTO invoice) : this(invoice, true) { }
 
+    // Cờ paid phân biệt việc xem lại hóa đơn đã trả tiền với bước xác nhận đơn mới, kể cả khi hai bên dùng chung DTO.
     private frmBookingDetails(CinemaInvoiceDTO invoice, bool paid)
     {
         SuspendLayout();
@@ -56,6 +58,7 @@ public sealed class frmBookingDetails : CinemaForm
         header.Controls.Add(Line(paid ? $"Ngày đặt: {invoice.CreatedAt:dd/MM/yyyy HH:mm}   |   {customer}" : customer, null, Muted, true));
         body.Controls.Add(header);
 
+        // Gom các vé cùng phim, phòng, giờ và trạng thái để chỉ hiện thông tin suất một lần, còn giá vẫn tách theo chỗ.
         foreach (var group in invoice.Tickets.GroupBy(t => (t.Movie, t.Room, t.Start, t.ShowtimeStatus)))
         {
             var film = group.First();
@@ -102,6 +105,7 @@ public sealed class frmBookingDetails : CinemaForm
         snacks.Controls.Add(Sum("Tổng bắp nước", invoice.ServiceTotal));
         bottom.Controls.Add(snacks);
         var totals = Stack();
+        // Hiện tiền trước giảm và khoản trừ riêng. Total đã trừ điểm đổi nên không trừ thêm lần nữa.
         totals.Controls.Add(Sum("Vé & dịch vụ", invoice.SeatTotal + invoice.ServiceTotal));
         totals.Controls.Add(Sum(invoice.PointsUsed > 0 ? $"Đổi {invoice.PointsUsed} điểm" : "Giảm giá", -invoice.Discount));
         totals.Controls.Add(Sum("TỔNG TIỀN", invoice.Total, true));
@@ -120,6 +124,7 @@ public sealed class frmBookingDetails : CinemaForm
         CancelButton = close;
         var next = BookingStyle.Action(paid ? "Xem vé / QR" : "Xác nhận thanh toán", true);
         ButtonIcons.Attach(next, paid ? ButtonIcons.Next : ButtonIcons.Check);
+        // Đơn đã trả tiền được mở QR ngay. Đơn mới trả kết quả OK cho frmBanVe.Pay xử lý giao dịch.
         if (paid)
             next.Click += (_, _) => { using var ticket = new frmInVe(invoice); ticket.ShowDialog(this); };
         else

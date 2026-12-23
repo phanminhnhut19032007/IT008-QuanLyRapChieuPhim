@@ -1,5 +1,6 @@
 namespace Cinema.DTO.SqlServer;
 
+// Một dòng vé ứng với một chỗ ngồi. Hai nửa ghế đôi có mã ghế và giá riêng trên cùng hóa đơn.
 public sealed class CinemaTicketDTO
 {
     public string Genre { get; set; } = "";

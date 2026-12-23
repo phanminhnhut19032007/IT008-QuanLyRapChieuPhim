@@ -14,11 +14,13 @@ internal static class TicketImage
 
     internal static Bitmap Create(CinemaInvoiceDTO invoice)
     {
+        // Tạo một QR cho cả hóa đơn, kể cả khi khách đặt nhiều ghế. Nội dung mã do DatVeBUS quy định.
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(DatVeBUS.InvoiceQrText(invoice), QRCodeGenerator.ECCLevel.M);
         using var renderer = new PngByteQRCode(data);
         using var stream = new MemoryStream(renderer.GetGraphic(8));
         using var qr = Image.FromStream(stream);
+        // Chạy cùng cách dàn trang hai lần. Lần đầu đo chiều cao cho danh sách ghế và món, lần sau vẽ lên ảnh đủ lớn.
         using var probe = new Bitmap(1, 1);
         int height = Layout(probe, invoice, qr);
         var result = new Bitmap(Width * Scale, height * Scale);
@@ -53,6 +55,7 @@ internal static class TicketImage
         void Fields(string key, string value, string? secondKey = null, string second = "")
         {
             int width = secondKey == null ? 472 : 231;
+            // Lấy chiều cao của ô có nhiều dòng hơn để hàng tiếp theo không đè lên nội dung bên cạnh.
             int height = 40 + Math.Max(Height(value, strong, width - 20), Height(second, strong, width - 20));
             void Cell(int x, string name, string content)
             {
@@ -97,6 +100,7 @@ internal static class TicketImage
         g.FillEllipse(Brushes.Black, Width - 12, y - 12, 24, 24);
         y += 18;
         // Keep the white quiet zone and exact module pixels in the saved PNG.
+        // Tạm bỏ phép phóng to khi đặt QR vào ảnh để từng ô vuông giữ đúng số điểm ảnh mà thư viện đã tạo.
         g.ResetTransform();
         g.DrawImageUnscaled(qr, (Width * Scale - qr.Width) / 2, y * Scale);
         g.ScaleTransform(Scale, Scale);

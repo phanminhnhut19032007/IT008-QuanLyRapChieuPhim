@@ -16,7 +16,9 @@ namespace Cinema
         private readonly LichChieuBUS _showtimes;
         private List<CinemaShowtimeDTO> _rows = [];
         private CinemaShowtimeDTO? _editing;
+        private DateTime? _previewEnd;
         private bool _ready;
+        private DateTime _serverTimeAtLoad;
 
         // Layout chính
         private readonly Panel _pnlMainContent = new Panel();
@@ -27,6 +29,7 @@ namespace Cinema
         private readonly ComboBox _cboRoom = new ComboBox();
         private readonly DateTimePicker _dtpDate = new DateTimePicker();
         private readonly DateTimePicker _dtpStart = new DateTimePicker();
+        private readonly Label _scheduleHint = new Label();
         private readonly TextBox _txtEnd = new TextBox();
         private readonly NumericUpDown _numPrice = new NumericUpDown();
 
@@ -190,18 +193,13 @@ namespace Cinema
             AddStyledTextBox(pnlForm, _txtEnd, 595, 105, 260);
             _txtEnd.ReadOnly = true;
 
-            var lblHint = new Label
-            {
-                Text = "Giờ kết thúc theo thời lượng phim. Dành 15 phút dọn phòng sau suất.",
-                Bounds = new Rectangle(440, 150, 455, 44),
-                ForeColor = CinemaTheme.Muted,
-                Font = new Font("Segoe UI", 8.8f, FontStyle.Italic)
-            };
-            pnlForm.Controls.Add(lblHint);
+            _scheduleHint.Bounds = new Rectangle(440, 150, 455, 44);
+            _scheduleHint.Font = new Font("Segoe UI", 8.8f, FontStyle.Italic);
+            pnlForm.Controls.Add(_scheduleHint);
 
             var lblNote = new Label
             {
-                Text = "Chọn một suất sắp chiếu chưa bán vé để cập nhật hoặc hủy. Bấm Làm mới form để thêm suất.",
+                Text = "Trạng thái tính theo giờ khi tải danh sách. Chỉ sửa hoặc hủy suất sắp chiếu chưa bán vé. Bấm Làm mới form để thêm suất.",
                 Bounds = new Rectangle(20, 205, 880, 22),
                 ForeColor = CinemaTheme.Muted,
                 Font = new Font("Segoe UI", 9f, FontStyle.Italic)
@@ -368,17 +366,22 @@ namespace Cinema
             if (!await Work(() => (
                 Movies: _showtimes.GetMovies(),
                 Rooms: _showtimes.GetAvailableRooms(),
-                Rows: byDate ? _showtimes.GetForDay(day) : _showtimes.GetAll()), data =>
+                Rows: byDate ? _showtimes.GetForDay(day) : _showtimes.GetAll(),
+                Now: _showtimes.ServerNow()), data =>
             {
                 _rows = data.Rows;
+                _serverTimeAtLoad = data.Now;
                 _cboMovie.DisplayMember = nameof(CinemaMovieDTO.Name);
                 _cboMovie.ValueMember = nameof(CinemaMovieDTO.Id);
                 _cboMovie.DataSource = data.Movies;
                 _cboRoom.DisplayMember = nameof(CinemaRoomDTO.Name);
                 _cboRoom.ValueMember = nameof(CinemaRoomDTO.Id);
                 _cboRoom.DataSource = data.Rooms;
-                var options = _rows.DistinctBy(row => row.MovieId).OrderBy(row => row.Movie)
-                    .Select(row => new CinemaMovieDTO { Id = row.MovieId, Name = row.Movie }).ToList();
+                // Lọc được cả phim chưa có suất trong ngày và phim ngừng chiếu có lịch cũ.
+                var history = _rows.DistinctBy(row => row.MovieId)
+                    .Select(row => new CinemaMovieDTO { Id = row.MovieId, Name = row.Movie });
+                var options = data.Movies.UnionBy(history, movie => movie.Id)
+                    .OrderBy(movie => movie.Name).ThenBy(movie => movie.Id).ToList();
                 options.Insert(0, new CinemaMovieDTO { Name = "Tất cả phim" });
                 _cboFilterMovie.DisplayMember = nameof(CinemaMovieDTO.Name);
                 _cboFilterMovie.ValueMember = nameof(CinemaMovieDTO.Id);
@@ -409,7 +412,10 @@ namespace Cinema
         {
             _editing = null;
             _txtMaSuat.Clear();
-            if (_cboMovie.Items.Count > 0) _cboMovie.SelectedIndex = 0;
+            if (_ready && _cboFilterMovie.SelectedItem is CinemaMovieDTO { Id: > 0 } filter)
+                _cboMovie.SelectedValue = filter.Id;
+            else if (_cboMovie.Items.Count > 0)
+                _cboMovie.SelectedIndex = 0;
             if (_cboRoom.Items.Count > 0) _cboRoom.SelectedIndex = 0;
             _dtpDate.Value = _dtpFilterDate.Value.Date;
             _dtpStart.Value = _dtpDate.Value.AddHours(18);
@@ -431,25 +437,38 @@ namespace Cinema
             _cboRoom.SelectedValue = row.RoomId;
             _dtpDate.Value = row.Start.Date;
             _dtpStart.Value = row.Start;
-            AutoCalculateEndTime();
+            AutoCalculateEndTime(row.End);
             _numPrice.Value = row.BasePrice;
             _btnAdd.Enabled = false;
-            _btnUpdate.Enabled = _btnDelete.Enabled = row is { Status: "Sắp chiếu", SoldSeats: 0 };
+            _btnUpdate.Enabled = _btnDelete.Enabled = CanManage(row);
+        }
+
+        private bool CanManage(CinemaShowtimeDTO row)
+        {
+            return row is { Status: "Sắp chiếu", SoldSeats: 0 } && row.Start > _serverTimeAtLoad;
         }
 
         private DateTime ReadStart() => _dtpDate.Value.Date
             .AddHours(_dtpStart.Value.Hour).AddMinutes(_dtpStart.Value.Minute);
 
-        private void AutoCalculateEndTime()
+        private void AutoCalculateEndTime(DateTime? savedEnd = null)
         {
+            var movie = _cboMovie.SelectedItem as CinemaMovieDTO;
+            var start = ReadStart();
+            bool tooEarly = movie?.StartsBeforeRelease(start) == true;
+            _scheduleHint.ForeColor = tooEarly ? CinemaTheme.Accent : CinemaTheme.Muted;
+            _scheduleHint.Text = movie == null ? "Chọn phim để xem ngày khởi chiếu."
+                : tooEarly ? $"Ngày chiếu quá sớm. Chọn từ {movie.ReleaseDate:dd/MM/yyyy}."
+                : $"Khởi chiếu ngày {movie.ReleaseDate:dd/MM/yyyy}. Dành {LichChieuBUS.CleanupMinutes} phút dọn phòng sau suất.";
             try
             {
-                _txtEnd.Text = _cboMovie.SelectedItem is CinemaMovieDTO movie
-                    ? LichChieuBUS.CalculateEnd(ReadStart(), movie.DurationMinutes).ToString("dd/MM/yyyy HH:mm")
-                    : "—";
+                // Khi chọn dòng, giữ đúng giờ đã lưu kể cả với phim đã ngừng chiếu.
+                _previewEnd = savedEnd ?? (movie == null ? null : LichChieuBUS.CalculateEnd(start, movie.DurationMinutes));
+                _txtEnd.Text = _previewEnd?.ToString("dd/MM/yyyy HH:mm") ?? "—";
             }
             catch (ArgumentException)
             {
+                _previewEnd = null;
                 _txtEnd.Text = "Thời gian ngoài phạm vi";
             }
         }
@@ -458,15 +477,26 @@ namespace Cinema
         {
             if (_cboMovie.SelectedItem is not CinemaMovieDTO movie || _cboRoom.SelectedItem is not CinemaRoomDTO room)
             {
-                MessageBox.Show(this, "Chọn phim đang chiếu và phòng hoạt động có sơ đồ ghế.");
+                MessageBox.Show(this, "Chọn phim Đang chiếu hoặc Sắp chiếu và phòng hoạt động có sơ đồ ghế.");
                 return;
             }
             int id = _editing?.Id ?? 0;
+            if (_previewEnd is not DateTime end)
+            {
+                MessageBox.Show(this, "Kiểm tra lại giờ bắt đầu và thời lượng phim.");
+                return;
+            }
             var start = ReadStart();
             var price = _numPrice.Value;
-            if (!await Work(() => _showtimes.Save(id, movie.Id, room.Id, start,
-                    LichChieuBUS.CalculateEnd(start, movie.DurationMinutes), price)))
+            string warning = string.Empty;
+            if (!await Work(() => _showtimes.Save(id, movie.Id, room.Id, start, end, price), result => warning = result)
+                || IsDisposed || Disposing)
                 return;
+            if (warning.Length != 0)
+            {
+                MessageBox.Show(this, warning, "Chưa lưu suất chiếu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             _ready = false;
             _dtpFilterDate.Value = start.Date;
             await Reload(_cboFilterMovie.SelectedIndex > 0 ? movie.Id : 0);
@@ -474,11 +504,22 @@ namespace Cinema
 
         private async Task CancelShowtime()
         {
-            if (_editing is not { Status: "Sắp chiếu", SoldSeats: 0 } row) return;
+            if (_editing is not CinemaShowtimeDTO row || !CanManage(row)) return;
             if (MessageBox.Show(this, $"Hủy suất {row.Id} của phim {row.Movie} lúc {row.Start:HH:mm dd/MM/yyyy}?",
-                "Hủy suất chiếu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes
-                && await Work(() => _showtimes.Cancel(row.Id)))
-                await Reload();
+                "Hủy suất chiếu", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            // Kể cả sau khi xác nhận, có thể vừa tới giờ chiếu hoặc vừa có người mua vé.
+            bool cancelled = false;
+            if (!await Work(() => _showtimes.TryCancel(row.Id), result => cancelled = result)
+                || IsDisposed || Disposing)
+                return;
+
+            if (!cancelled)
+                MessageBox.Show(this,
+                    $"Không thể hủy suất {row.Id}. Suất đã đến giờ, đã bán vé hoặc lịch đã thay đổi.",
+                    "Không thể hủy suất chiếu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            await Reload();
         }
 
         private static void AddFieldLabel(Control parent, string text, int x, int y, int width)

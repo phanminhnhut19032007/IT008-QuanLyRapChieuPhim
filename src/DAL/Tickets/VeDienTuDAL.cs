@@ -8,10 +8,12 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
     public List<CinemaInvoiceDTO> GetHistory(int customerId)
     {
         using var connection = database.Open();
-        using var command = Command(connection, """
+        using var command = Command(connection, $"""
             SELECT hd.MaHoaDon, hd.NgayLap, hd.PhuongThucThanhToan, hd.TienVe, hd.TienDichVu,
-                   hd.GiamGia, hd.TongTien, v.MaVe, ph.TenPhim, ph.Poster, p.TenPhong,
-                   lc.ThoiGianBatDau, lc.TrangThai, g.TenGhe, hd.TrangThaiThanhToan, hd.DiemDaDung, hd.DiemDaCong
+                   hd.GiamGia, hd.TongTien, v.MaVe, COALESCE(v.TenPhimLucDat, ph.TenPhim), ph.Poster,
+                   COALESCE(v.TenPhongLucDat, p.TenPhong),
+                   lc.ThoiGianBatDau, {LichChieuDAL.ShowtimeStatusSql} AS TrangThai, g.TenGhe,
+                   hd.TrangThaiThanhToan, hd.DiemDaDung, hd.DiemDaCong
             FROM dbo.HoaDon hd
             LEFT JOIN dbo.Ve v ON v.MaHoaDon = hd.MaHoaDon
             LEFT JOIN dbo.LichChieu lc ON lc.MaLichChieu = v.MaLichChieu
@@ -38,17 +40,22 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
         return history;
     }
 
+    // Chỉ xuất vé cho hóa đơn đã thanh toán của đúng khách. Tách phần chung, vé và món thành ba tập kết quả
+    // để tránh lặp dữ liệu khi một đơn có nhiều ghế và nhiều món.
     public CinemaInvoiceDTO? Get(int invoiceId, int customerId)
     {
         using var connection = database.Open();
-        using var command = Command(connection, """
+        // Ưu tiên tên phim, phòng, loại ghế và tên món lúc đặt. COALESCE dùng thông tin hiện tại nếu đơn cũ thiếu các giá trị này.
+        using var command = Command(connection, $"""
             SELECT MaHoaDon, NgayLap, PhuongThucThanhToan, TienVe, TienDichVu, GiamGia, TongTien,
                    TrangThaiThanhToan, DiemDaDung, DiemDaCong
             FROM dbo.HoaDon
             WHERE MaHoaDon = @MaHoaDon AND MaKH = @MaKH AND TrangThaiThanhToan = N'Đã thanh toán';
 
-            SELECT v.MaVe, ph.TenPhim, p.TenPhong, lc.ThoiGianBatDau, lc.TrangThai, g.TenGhe, v.GiaVe,
-                   COALESCE(v.LoaiGheLucDat, g.LoaiGhe), ph.Poster, ph.ThoiLuong,
+            SELECT v.MaVe, COALESCE(v.TenPhimLucDat, ph.TenPhim), COALESCE(v.TenPhongLucDat, p.TenPhong),
+                   lc.ThoiGianBatDau, {LichChieuDAL.ShowtimeStatusSql} AS TrangThai, g.TenGhe, v.GiaVe,
+                   COALESCE(v.LoaiGheLucDat, g.LoaiGhe), ph.Poster,
+                   DATEDIFF(MINUTE, lc.ThoiGianBatDau, lc.ThoiGianKetThuc),
                    (SELECT STRING_AGG(CAST(t.TenTheLoai AS nvarchar(max)), N', ')
                     FROM dbo.Phim_TheLoai pt JOIN dbo.TheLoai t ON pt.MaTheLoai = t.MaTheLoai
                     WHERE pt.MaPhim = ph.MaPhim)
@@ -62,7 +69,7 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
               AND hd.TrangThaiThanhToan = N'Đã thanh toán'
             ORDER BY v.MaVe;
 
-            SELECT dv.TenDichVu, ct.SoLuong, ct.DonGiaBan,
+            SELECT COALESCE(ct.TenDichVuLucDat, dv.TenDichVu), ct.SoLuong, ct.DonGiaBan,
                    CAST(ct.ThanhTien AS DECIMAL(18,2))
             FROM dbo.ChiTietDichVu AS ct
             JOIN dbo.DichVu AS dv ON dv.MaDichVu = ct.MaDichVu
@@ -87,6 +94,7 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
                 Poster = reader.IsDBNull(8) ? "" : reader.GetString(8), DurationMinutes = reader.GetInt32(9),
                 Genre = reader.IsDBNull(10) ? "" : reader.GetString(10)
             });
+        // Đọc giá bán đã ghi trong chi tiết hóa đơn để việc đổi giá món sau này không làm thay đổi số tiền trên vé.
         reader.NextResult();
         while (reader.Read())
             invoice.Services.Add(new CinemaServiceLineDTO
@@ -98,6 +106,7 @@ public sealed class VeDienTuDAL(SqlCinemaDatabase database)
         return invoice;
     }
 
+    // Tham số status là vị trí cột trạng thái trong từng truy vấn. Hai cột kế tiếp lần lượt chứa điểm đã dùng và điểm đã cộng.
     private static CinemaInvoiceDTO MapInvoice(System.Data.Common.DbDataReader r, int status) => new()
     {
         Id = r.GetInt32(0), CreatedAt = r.GetDateTime(1),

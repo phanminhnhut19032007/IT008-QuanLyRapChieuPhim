@@ -6,11 +6,22 @@ namespace Cinema.DAL.SqlServer;
 
 public sealed class LichChieuDAL(SqlCinemaDatabase database)
 {
-    private const string ShowtimeSelect = """
+    // Lịch chiếu và vé cùng tính trạng thái theo giờ Việt Nam của máy chủ SQL.
+    internal const string ShowtimeStatusSql = """
+        CASE
+            WHEN lc.TrangThai <> N'Sắp chiếu' THEN lc.TrangThai
+            WHEN lc.ThoiGianKetThuc <= DATEADD(HOUR, 7, GETUTCDATE()) THEN N'Đã kết thúc'
+            WHEN lc.ThoiGianBatDau <= DATEADD(HOUR, 7, GETUTCDATE()) THEN N'Đang chiếu'
+            ELSE N'Sắp chiếu'
+        END
+        """;
+
+    private const string ShowtimeSelect = $"""
         SELECT lc.MaLichChieu, lc.MaPhim, ph.TenPhim, lc.MaPhong, p.TenPhong,
-               lc.ThoiGianBatDau, lc.ThoiGianKetThuc, lc.GiaVeCoBan, lc.TrangThai,
+               lc.ThoiGianBatDau, lc.ThoiGianKetThuc, lc.GiaVeCoBan,
+               {ShowtimeStatusSql} AS TrangThai,
                (SELECT COUNT(*) FROM dbo.Ve AS v WHERE v.MaLichChieu = lc.MaLichChieu),
-               ph.Poster, ph.ThoiLuong,
+               ph.Poster, DATEDIFF(MINUTE, lc.ThoiGianBatDau, lc.ThoiGianKetThuc),
                (SELECT STRING_AGG(CAST(t.TenTheLoai AS nvarchar(max)), N', ')
                 FROM dbo.Phim_TheLoai pt JOIN dbo.TheLoai t ON pt.MaTheLoai = t.MaTheLoai
                 WHERE pt.MaPhim = ph.MaPhim)
@@ -31,11 +42,12 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
     public DateTime ServerNow() => database.Read("SELECT DATEADD(HOUR, 7, GETUTCDATE());", r => r.GetDateTime(0)).Single();
 
     public List<CinemaMovieDTO> GetMovies() => database.Read("""
-        SELECT MaPhim, TenPhim, ThoiLuong FROM dbo.Phim
-        WHERE TrangThai = N'Đang chiếu' ORDER BY TenPhim, MaPhim;
+        SELECT MaPhim, TenPhim, ThoiLuong, NgayKhoiChieu FROM dbo.Phim
+        WHERE TrangThai IN (N'Đang chiếu', N'Sắp chiếu') ORDER BY TenPhim, MaPhim;
         """, r => new CinemaMovieDTO
         {
-            Id = r.GetInt32(0), Name = r.GetString(1), DurationMinutes = r.GetInt32(2)
+            Id = r.GetInt32(0), Name = r.GetString(1), DurationMinutes = r.GetInt32(2),
+            ReleaseDate = r.GetDateTime(3)
         });
 
     public List<CinemaShowtimeDTO> GetAll() =>
@@ -47,6 +59,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
             WHERE lc.ThoiGianBatDau >= @Tu AND lc.ThoiGianBatDau < @Den
               AND (@ChiSuatMo = 0 OR
                   (lc.TrangThai = N'Sắp chiếu' AND lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
+                   AND lc.ThoiGianBatDau >= ph.NgayKhoiChieu
                    AND p.TrangThai = N'Hoạt động'))
             ORDER BY lc.ThoiGianBatDau, lc.MaLichChieu;
             """, Map, Date("@Tu", start), Date("@Den", end), Int("@ChiSuatMo", customersOnly ? 1 : 0));
@@ -54,6 +67,7 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
     public CinemaShowtimeDTO? GetBookable(int id) => database.Read(ShowtimeSelect + """
 
         WHERE lc.MaLichChieu = @MaLichChieu AND lc.TrangThai = N'Sắp chiếu'
+          AND lc.ThoiGianBatDau >= ph.NgayKhoiChieu
           AND lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE()) AND p.TrangThai = N'Hoạt động';
         """, Map, Int("@MaLichChieu", id)).SingleOrDefault();
 
@@ -74,7 +88,9 @@ public sealed class LichChieuDAL(SqlCinemaDatabase database)
         const string eligibility = """
             @BatDau > DATEADD(HOUR, 7, GETUTCDATE())
             AND EXISTS (SELECT 1 FROM dbo.Phim WITH (HOLDLOCK)
-                WHERE MaPhim = @MaPhim AND TrangThai = N'Đang chiếu' AND ThoiLuong = @ThoiLuong)
+                WHERE MaPhim = @MaPhim AND TrangThai IN (N'Đang chiếu', N'Sắp chiếu')
+                  AND ThoiLuong = @ThoiLuong
+                  AND NgayKhoiChieu <= CONVERT(date, @BatDau))
             AND EXISTS (SELECT 1 FROM dbo.PhongChieu WITH (HOLDLOCK)
                 WHERE MaPhong = @MaPhong AND TrangThai = N'Hoạt động')
             AND EXISTS (SELECT 1 FROM dbo.Ghe WITH (HOLDLOCK) WHERE MaPhong = @MaPhong AND BoTrong = 0 AND BiKhoa = 0)
