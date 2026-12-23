@@ -25,6 +25,7 @@ namespace QuanLyRapChieuPhim.DAL
                 WHERE p.TrangThai = N'Đang chiếu'
                     AND lc.TrangThai = N'Sắp chiếu'
                     AND lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
+                    AND lc.ThoiGianBatDau >= p.NgayKhoiChieu
                     AND pc.TrangThai = N'Hoạt động'
                 ORDER BY lc.MaPhim, lc.ThoiGianBatDau, lc.MaLichChieu";
 

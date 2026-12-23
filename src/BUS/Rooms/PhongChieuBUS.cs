@@ -12,16 +12,26 @@ public sealed class PhongChieuBUS
 
     public List<CinemaRoomDTO> GetAll() => _rooms.GetAll();
 
-    public void Save(int roomId, string name, string status)
+    public const string Retired = "Ngừng hoạt động";
+
+    public bool TryRetire(CinemaRoomDTO room) =>
+        room is { Id: > 0, Status: "Hoạt động" or "Bảo trì" } &&
+        SqlCinemaDatabase.WithMessage(() => _rooms.TryRetire(room));
+
+    public void Save(int roomId, string name, string status, string expectedStatus = null)
     {
         name = name.Trim();
         if (roomId < 0 || name.Length is < 1 or > 50)
             throw new ArgumentException("Tên phòng phải có từ 1 đến 50 ký tự.");
         if (status is not ("Hoạt động" or "Bảo trì"))
             throw new ArgumentException("Trạng thái phòng không hợp lệ.");
-        if (SqlCinemaDatabase.WithMessage(() => _rooms.Save(roomId, name, status)) == 0)
-            throw new InvalidOperationException("Phòng không còn tồn tại.");
+        if (SqlCinemaDatabase.WithMessage(() => _rooms.Save(roomId, name, status, expectedStatus)) == 0)
+            throw new InvalidOperationException("Phòng đã thay đổi hoặc không còn tồn tại. Hãy tải lại.");
     }
+
+    public bool TryDelete(CinemaRoomDTO room) =>
+        room is { Id: > 0, HasShowtimes: false, Status: not Retired } &&
+        SqlCinemaDatabase.WithMessage(() => _rooms.TryDelete(room));
 
     public List<CinemaSeatDTO> GetSeats(int roomId) => SeatOrder.Sort(_rooms.GetSeats(roomId));
 

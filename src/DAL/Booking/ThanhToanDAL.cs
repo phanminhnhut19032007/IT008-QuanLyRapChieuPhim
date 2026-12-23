@@ -29,8 +29,10 @@ public sealed class ThanhToanDAL(SqlCinemaDatabase database)
 
         // Khóa dữ liệu dùng để đối chiếu báo giá trước khi gọi thủ tục của nhóm.
         using var showtime = Command(connection, """
-            SELECT MaPhim, MaPhong, ThoiGianBatDau, GiaVeCoBan
-            FROM dbo.LichChieu WITH (UPDLOCK, HOLDLOCK) WHERE MaLichChieu = @MaLichChieu;
+            SELECT lc.MaPhim, lc.MaPhong, lc.ThoiGianBatDau, lc.GiaVeCoBan
+            FROM dbo.LichChieu AS lc WITH (UPDLOCK, HOLDLOCK)
+            JOIN dbo.Phim AS ph WITH (HOLDLOCK) ON ph.MaPhim = lc.MaPhim
+            WHERE lc.MaLichChieu = @MaLichChieu AND lc.ThoiGianBatDau >= ph.NgayKhoiChieu;
             """, Int("@MaLichChieu", order.Showtime.Id));
         showtime.Transaction = transaction;
         using (var reader = showtime.ExecuteReader())

@@ -7,7 +7,14 @@ namespace Cinema.DAL.SqlServer;
 public sealed class PhongChieuDAL(SqlCinemaDatabase database)
 {
     public List<CinemaRoomDTO> GetAll() => database.Read("""
-        SELECT p.MaPhong, p.TenPhong, COUNT(g.MaGhe), p.TrangThai
+        SELECT p.MaPhong, p.TenPhong, COUNT(g.MaGhe), p.TrangThai,
+               CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.LichChieu l WHERE l.MaPhong = p.MaPhong)
+                         THEN 1 ELSE 0 END AS bit) AS HasShowtimes,
+               CAST(CASE WHEN EXISTS (
+                   SELECT 1 FROM dbo.LichChieu l WHERE l.MaPhong = p.MaPhong
+                     AND l.TrangThai <> N'Đã hủy'
+                     AND l.ThoiGianKetThuc > DATEADD(HOUR, 7, GETUTCDATE())
+               ) THEN 1 ELSE 0 END AS bit) AS HasOpenShowtimes
         FROM dbo.PhongChieu AS p
         LEFT JOIN dbo.Ghe AS g ON g.MaPhong = p.MaPhong AND g.BoTrong = 0
         GROUP BY p.MaPhong, p.TenPhong, p.TrangThai
@@ -15,10 +22,11 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
         """, r => new CinemaRoomDTO
         {
             Id = r.GetInt32(0), Name = r.GetString(1),
-            SeatCount = r.GetInt32(2), Status = r.GetString(3)
+            SeatCount = r.GetInt32(2), Status = r.GetString(3), HasShowtimes = r.GetBoolean(4),
+            HasOpenShowtimes = r.GetBoolean(5)
         });
 
-    public int Save(int id, string name, string status)
+    public int Save(int id, string name, string status, string expectedStatus = null)
     {
         if (id == 0)
             return database.Execute("""
@@ -28,8 +36,49 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
 
         return database.Execute("""
             UPDATE dbo.PhongChieu SET TenPhong = @Ten, TrangThai = @TrangThai
-            WHERE MaPhong = @MaPhong;
-            """, Int("@MaPhong", id), Text("@Ten", 50, name), Text("@TrangThai", 50, status));
+            WHERE MaPhong = @MaPhong
+              AND ((@Cu IS NULL AND TrangThai <> N'Ngừng hoạt động') OR TrangThai = @Cu);
+            """, Int("@MaPhong", id), Text("@Ten", 50, name), Text("@TrangThai", 50, status),
+            Text("@Cu", 50, expectedStatus));
+    }
+
+    // Chỉ đổi trạng thái. Kiểm tra lại nếu trong lúc xác nhận có suất mới.
+    public bool TryRetire(CinemaRoomDTO room) => database.Execute("""
+        UPDATE dbo.PhongChieu SET TrangThai = N'Ngừng hoạt động'
+        WHERE MaPhong = @MaPhong AND TenPhong = @Ten AND TrangThai = @Cu
+          AND TrangThai <> N'Ngừng hoạt động'
+          AND NOT EXISTS (
+              SELECT 1 FROM dbo.LichChieu WITH (UPDLOCK, HOLDLOCK)
+              WHERE MaPhong = @MaPhong AND TrangThai <> N'Đã hủy'
+                AND ThoiGianKetThuc > DATEADD(HOUR, 7, GETUTCDATE())
+          );
+        """, Int("@MaPhong", room.Id), Text("@Ten", 50, room.Name),
+        Text("@Cu", 50, room.Status)) == 1;
+
+    // Kiểm tra lại ngay trong lệnh xóa. FK Ghe.MaPhong xóa sơ đồ cùng phòng.
+    public bool TryDelete(CinemaRoomDTO room)
+    {
+        try
+        {
+            return database.Read("""
+                DELETE FROM dbo.PhongChieu
+                OUTPUT deleted.MaPhong
+                WHERE MaPhong = @MaPhong AND TenPhong = @Ten AND TrangThai = @TrangThai
+                  AND TrangThai <> N'Ngừng hoạt động'
+                  AND NOT EXISTS (SELECT 1 FROM dbo.LichChieu WITH (UPDLOCK, HOLDLOCK)
+                                  WHERE MaPhong = @MaPhong)
+                  AND (SELECT COUNT(*) FROM dbo.Ghe WITH (UPDLOCK, HOLDLOCK)
+                       WHERE MaPhong = @MaPhong AND BoTrong = 0) = @SoGhe
+                  AND NOT EXISTS (SELECT 1 FROM dbo.Ghe g JOIN dbo.Ve v ON v.MaGhe = g.MaGhe
+                                  WHERE g.MaPhong = @MaPhong);
+                """, r => r.GetInt32(0), Int("@MaPhong", room.Id), Text("@Ten", 50, room.Name),
+                Text("@TrangThai", 50, room.Status), Int("@SoGhe", room.SeatCount)).Count == 1;
+        }
+        catch (SqlException ex) when (ex.Number == 547)
+        {
+            // Một liên kết khác trong CSDL vẫn tham chiếu đến phòng hoặc ghế.
+            return false;
+        }
     }
 
     public List<CinemaSeatDTO> GetSeats(int roomId) => database.Read("""
@@ -52,7 +101,8 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
         using var connection = database.Open();
         using var transaction = connection.BeginTransaction();
         using var check = Command(connection, """
-            SELECT MaPhong FROM dbo.PhongChieu WITH (UPDLOCK, HOLDLOCK) WHERE MaPhong = @MaPhong;
+            SELECT MaPhong FROM dbo.PhongChieu WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaPhong = @MaPhong AND TrangThai <> N'Ngừng hoạt động';
             """, Int("@MaPhong", roomId));
         check.Transaction = transaction;
         if (check.ExecuteScalar() is null)

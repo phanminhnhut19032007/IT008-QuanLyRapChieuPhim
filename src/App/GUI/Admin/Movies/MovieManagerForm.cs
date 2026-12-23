@@ -196,7 +196,7 @@ namespace Cinema
             _cboStatus.Bounds = new Rectangle(130, 166, 215, 28);
             _cboStatus.DropDownStyle = ComboBoxStyle.DropDownList;
             _cboStatus.Font = new Font("Segoe UI", 9.5f);
-            _cboStatus.Items.AddRange(new object[] { "Đang chiếu", "Sắp chiếu" });
+            _cboStatus.Items.AddRange(new object[] { "Đang chiếu", "Sắp chiếu", "Ngừng chiếu" });
             _cboStatus.SelectedIndex = 0;
             pnlForm.Controls.Add(_cboStatus);
 
@@ -355,7 +355,7 @@ namespace Cinema
             _cboFilterStatus.Bounds = new Rectangle(755, 13, 190, 28);
             _cboFilterStatus.DropDownStyle = ComboBoxStyle.DropDownList;
             _cboFilterStatus.Font = new Font("Segoe UI", 9.5f);
-            _cboFilterStatus.Items.AddRange(new object[] { "Tất cả phim", "Đang chiếu", "Sắp chiếu" });
+            _cboFilterStatus.Items.AddRange(new object[] { "Tất cả phim", "Đang chiếu", "Sắp chiếu", "Ngừng chiếu" });
             _cboFilterStatus.SelectedIndex = 0;
             _cboFilterStatus.SelectedIndexChanged += async (_, _) => await LoadMovieGridAsync();
 
@@ -598,12 +598,39 @@ namespace Cinema
             {
                 var updatedMovie = BuildMovieFromInputs(id);
 
+                bool stopShowing = updatedMovie.status == "Ngừng chiếu";
+                if (stopShowing && MessageBox.Show(this,
+                    $"Ngừng chiếu “{updatedMovie.title}” (mã {id})? Phim sẽ ẩn trên trang chủ khách hàng. " +
+                    "Hệ thống vẫn giữ lịch chiếu, vé và doanh thu.",
+                    "Xác nhận ngừng chiếu", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                    return;
+
                 var poster = _pendingPoster;
-                if (await SaveMovieAsync(() => _movieDal.Update(updatedMovie, poster)))
+                string warning = string.Empty;
+                bool saved = await SaveMovieAsync(() => _movieDal.TryUpdate(updatedMovie, poster, out warning));
+                if (IsDisposed || Disposing) return;
+                if (warning.Length != 0)
+                {
+                    MessageBox.Show(this, warning, "Chưa cập nhật ngày khởi chiếu",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (saved)
                 {
                     _pendingPoster = null;
                     _txtPosterFile.Text = updatedMovie.pathposterfile ?? "";
-                    MessageBox.Show("Đã cập nhật thông tin phim xuống SQL Server!", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(this, stopShowing
+                        ? "Đã ngừng chiếu. Bạn có thể tìm lại phim bằng bộ lọc Ngừng chiếu."
+                        : "Đã cập nhật thông tin phim.", "Thành công",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                else if (!IsDisposed && !Disposing)
+                {
+                    MessageBox.Show(this, stopShowing
+                        ? "Không thể ngừng chiếu. Kiểm tra xem phim còn suất đang chiếu, sắp chiếu hoặc đã bị xóa."
+                        : "Phim không còn trong danh sách. Hãy tải lại.",
+                        "Chưa cập nhật phim", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
             catch (Exception ex)
@@ -631,10 +658,34 @@ namespace Cinema
 
             try
             {
-                if (await SaveMovieAsync(() => _movieDal.Delete(id)))
+                if (_saving) return;
+                bool conPhim = false;
+                bool daXoa = await SaveMovieAsync(() =>
+                {
+                    if (_movieDal.Delete(id)) return true;
+                    conPhim = _movieDal.ExistsId(id);
+                    return false;
+                });
+                if (IsDisposed || Disposing) return;
+
+                if (daXoa)
                 {
                     ClearInputs();
-                    MessageBox.Show("Đã xóa phim khỏi database!", "Đã xóa", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(this, "Đã xóa phim.", "Đã xóa", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                else if (conPhim)
+                {
+                    MessageBox.Show(this,
+                        $"Không thể xóa phim có mã {id} vì phim đã có lịch chiếu.\n" +
+                        "Bạn có thể xem các suất liên quan trong mục Suất chiếu.",
+                        "Phim đã có lịch chiếu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                else
+                {
+                    ClearInputs();
+                    MessageBox.Show(this, "Phim không còn trong danh sách.", "Không tìm thấy phim",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    await LoadMovieGridAsync();
                 }
             }
             catch (Exception ex)

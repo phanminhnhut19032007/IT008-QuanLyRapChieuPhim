@@ -14,6 +14,7 @@ public sealed partial class frmPhongChieu : CinemaForm
     private bool _dirty;
     private int _loadedIndex = -1;
     private bool _bindingRooms;
+    private int _roomFilter;
     private bool _layoutLoaded;
     private bool _updatingAisle;
     private (decimal Rows, decimal Columns, decimal VipRows) _renderedSize;
@@ -25,6 +26,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         InitializeComponent();
         ButtonIcons.Attach(btnDong, ButtonIcons.Back);
         ButtonIcons.Attach(btnThemPhong, ButtonIcons.Add);
+        ButtonIcons.Attach(btnXoaPhong, ButtonIcons.Delete);
         ButtonIcons.Attach(btnCapNhatPhong, ButtonIcons.Edit);
         ButtonIcons.Attach(btnLamMoiPhong, ButtonIcons.Refresh);
         ButtonIcons.Attach(btnXemTruoc, ButtonIcons.Grid);
@@ -46,6 +48,13 @@ public sealed partial class frmPhongChieu : CinemaForm
         btnXoaGhe.Click += (_, _) => DeleteSeats();
         cboLoiDi.SelectedIndexChanged += (_, _) => ChangeAisle();
         cboTrangThaiPhong.SelectedIndex = 0;
+        cboLocPhong.SelectedIndex = 0;
+        cboLocPhong.SelectionChangeCommitted += async (_, _) =>
+        {
+            if (ConfirmDiscard())
+                await LoadRooms(SelectedRoom?.Id, filter: cboLocPhong.SelectedIndex);
+            if (!IsDisposed && !Disposing) cboLocPhong.SelectedIndex = _roomFilter;
+        };
         SeatView.FitLegend(tlpSoDo, legend, 34);
         pnlSoDoGhe.Controls.Add(_map);
         _map.SelectionChanged += UpdateActions;
@@ -54,7 +63,7 @@ public sealed partial class frmPhongChieu : CinemaForm
         btnBoChon.Click += (_, _) => _map.ClearSelection();
         chkChonNhieu.CheckedChanged += (_, _) => _map.MultiSelect = chkChonNhieu.Checked;
         foreach (var button in new[] { btnChonHang, btnBoChon, btnThuong, btnVip, btnLuuSoDo,
-            btnCapNhatPhong, btnXemTruoc, btnTaiLaiSoDo, btnTatCa, btnGheDoi, btnKhoa, btnLoiDi, btnXoaGhe })
+            btnCapNhatPhong, btnXoaPhong, btnXemTruoc, btnTaiLaiSoDo, btnTatCa, btnGheDoi, btnKhoa, btnLoiDi, btnXoaGhe })
         {
             var color = button.BackColor;
             button.EnabledChanged += (_, _) =>
@@ -130,7 +139,8 @@ public sealed partial class frmPhongChieu : CinemaForm
         var bounds = Rectangle.Inflate(e.Bounds, -2, -3);
         e.Graphics.FillRectangle(background, bounds);
 
-        int countWidth = LogicalToDeviceUnits(59), statusWidth = LogicalToDeviceUnits(85);
+        int countWidth = LogicalToDeviceUnits(59), statusWidth = LogicalToDeviceUnits(
+            room.Status == PhongChieuBUS.Retired ? 121 : 85);
         const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
             TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
         var name = new Rectangle(bounds.Left + 6, bounds.Top, bounds.Width - countWidth - statusWidth - 6, bounds.Height);
@@ -139,18 +149,27 @@ public sealed partial class frmPhongChieu : CinemaForm
             new Rectangle(name.Right, bounds.Top, countWidth, bounds.Height), selected ? Color.White : CinemaTheme.Muted, flags);
         TextRenderer.DrawText(e.Graphics, room.Status, e.Font,
             new Rectangle(bounds.Right - statusWidth, bounds.Top, statusWidth, bounds.Height),
-            room.Status == "Bảo trì" ? CinemaTheme.Accent : Color.LightGreen, flags);
+            room.Status switch
+            {
+                PhongChieuBUS.Retired => Color.LightSalmon,
+                "Bảo trì" => CinemaTheme.Accent,
+                _ => Color.LightGreen
+            }, flags);
         if ((e.State & DrawItemState.Focus) != 0)
             e.DrawFocusRectangle();
     }
 
-    private async Task LoadRooms(int? roomId = null, string? chosenName = null)
+    private async Task LoadRooms(int? roomId = null, string? chosenName = null, int? filter = null)
     {
         bool loaded = await Work(_rooms.GetAll, rooms =>
         {
             _bindingRooms = true;
             try
             {
+                _roomFilter = filter ?? _roomFilter;
+                cboLocPhong.SelectedIndex = _roomFilter;
+                if (_roomFilter == 0) rooms.RemoveAll(r => r.Status == PhongChieuBUS.Retired);
+                if (_roomFilter == 1) rooms.RemoveAll(r => r.Status != PhongChieuBUS.Retired);
                 lstPhongChieu.DataSource = rooms;
                 int index = rooms.FindIndex(room => room.Id == roomId || room.Name == chosenName);
                 lstPhongChieu.SelectedIndex = index >= 0 ? index : rooms.Count > 0 ? 0 : -1;
@@ -167,15 +186,85 @@ public sealed partial class frmPhongChieu : CinemaForm
 
     private async Task SaveRoom(bool update)
     {
+        var room = update ? SelectedRoom : null;
+        if (update && room is null) return;
+        string name = txtTenPhong.Text.Trim();
+        string status = cboTrangThaiPhong.Text;
+        if (status == PhongChieuBUS.Retired)
+        {
+            if (room is null)
+                MessageBox.Show(this, "Chọn Hoạt động hoặc Bảo trì khi thêm phòng.");
+            else if (room.Status == PhongChieuBUS.Retired)
+                MessageBox.Show(this, "Chọn Hoạt động hoặc Bảo trì để mở lại phòng.");
+            else if (name != room.Name)
+                MessageBox.Show(this, "Hãy lưu tên phòng trước khi ngừng hoạt động.");
+            else
+                await RetireRoom(room);
+            return;
+        }
         if (!ConfirmDiscard()) return;
-        int id = update ? SelectedRoom?.Id ?? 0 : 0;
-        if (update && id == 0)
+        if (await Work(() => _rooms.Save(room?.Id ?? 0, name, status, room?.Status)))
+            await LoadRooms(room?.Id, update ? null : name, _roomFilter == 1 ? 0 : _roomFilter);
+    }
+
+    private async void BtnXoaPhong_Click(object? sender, EventArgs e)
+    {
+        if (SelectedRoom is not { } room || room.Status == PhongChieuBUS.Retired) return;
+        if (room.HasShowtimes)
+        {
+            await RetireRoom(room);
+            return;
+        }
+
+        string question = $"Xóa vĩnh viễn phòng “{room.Name}” (mã {room.Id}) " +
+            $"và toàn bộ sơ đồ ghế ({room.SeatCount} ghế)?";
+        if (_dirty) question += "\nCác thay đổi chưa lưu trên sơ đồ cũng sẽ bị mất.";
+        if (MessageBox.Show(this, question, "Xác nhận xóa phòng", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             return;
 
-        string name = txtTenPhong.Text;
-        string status = cboTrangThaiPhong.Text;
-        if (await Work(() => _rooms.Save(id, name, status)))
-            await LoadRooms(update ? id : null, update ? null : name.Trim());
+        bool deleted = false;
+        if (!await Work(() => _rooms.TryDelete(room), result => deleted = result)
+            || IsDisposed || Disposing) return;
+        if (!deleted)
+        {
+            MessageBox.Show(this,
+                "Phòng đã thay đổi, không còn tồn tại hoặc có dữ liệu liên quan. Bấm Tải lại để kiểm tra.",
+                "Không thể xóa phòng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _dirty = false;
+        await LoadRooms();
+    }
+
+    private async Task RetireRoom(CinemaRoomDTO room)
+    {
+        if (room.HasOpenShowtimes)
+        {
+            MessageBox.Show(this, $"Phòng “{room.Name}” còn suất đang chiếu hoặc sắp chiếu. " +
+                "Hãy kiểm tra lịch chiếu. Nếu suất vừa kết thúc, bấm Tải lại.",
+                "Chưa thể ngừng hoạt động", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        string question = $"Ngừng hoạt động phòng “{room.Name}” (mã {room.Id})?\n" +
+            "Phòng sẽ ẩn khỏi danh sách mặc định. Sơ đồ đã lưu, lịch chiếu và vé vẫn được giữ lại.";
+        if (_dirty) question += "\nCác chỉnh sửa sơ đồ chưa lưu sẽ bị bỏ.";
+        if (MessageBox.Show(this, question, "Xác nhận ngừng hoạt động", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+
+        bool retired = false;
+        if (!await Work(() => _rooms.TryRetire(room), result => retired = result)
+            || IsDisposed || Disposing) return;
+        if (!retired)
+        {
+            MessageBox.Show(this, "Phòng đã thay đổi hoặc vừa có thêm lịch chiếu. Hãy bấm Tải lại.",
+                "Chưa thể ngừng hoạt động", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        _dirty = false;
+        await LoadRooms(filter: 0);
     }
 
     private async Task LoadLayout(bool updateRoomFields)
@@ -191,14 +280,14 @@ public sealed partial class frmPhongChieu : CinemaForm
         if (updateRoomFields)
         {
             txtTenPhong.Text = room?.Name ?? "";
-            cboTrangThaiPhong.SelectedIndex = room?.Status == "Bảo trì" ? 1 : 0;
+            cboTrangThaiPhong.SelectedItem = room?.Status ?? "Hoạt động";
         }
 
         if (room is null)
         {
             _saved = [];
             lblThongTinPhong.Text = "Chọn phòng chiếu";
-            lblTrangThaiSoDo.Text = "Thêm phòng để tạo sơ đồ.";
+            lblTrangThaiSoDo.Text = _roomFilter == 1 ? "Chưa có phòng ngừng hoạt động." : "Thêm phòng để tạo sơ đồ.";
             return;
         }
 
@@ -237,14 +326,19 @@ public sealed partial class frmPhongChieu : CinemaForm
         nudPhuThuDoi.Value = seats.FirstOrDefault(s => s.Type == "Đôi")?.Surcharge ?? 20000;
         ConfigureAisle((int)nudGheMoiHang.Value, seats.FirstOrDefault()?.AisleAfter);
         _renderedSize = Dimensions;
-        _layoutLoaded = true;
+        _layoutLoaded = SelectedRoom?.Status != PhongChieuBUS.Retired;
         _dirty = false;
         _map.Render(_working);
     }
 
     private void UpdateActions()
     {
+        bool retired = SelectedRoom?.Status == PhongChieuBUS.Retired;
         btnCapNhatPhong.Enabled = btnTaiLaiSoDo.Enabled = SelectedRoom is not null;
+        btnXoaPhong.Enabled = SelectedRoom is not null && !retired;
+        txtTenPhong.ReadOnly = retired;
+        btnThemPhong.Enabled = !retired;
+        _map.Enabled = !retired;
         btnXemTruoc.Enabled = nudSoHang.Enabled = nudGheMoiHang.Enabled = cboLoiDi.Enabled =
             nudSoHangVip.Enabled = nudPhuThuVip.Enabled = nudPhuThuDoi.Enabled = _layoutLoaded;
         int count = _map.Selected.Count;
@@ -273,6 +367,11 @@ public sealed partial class frmPhongChieu : CinemaForm
         lblHong.Text = $"! Hỏng ({locked})";
         lblTrong.Text = $"□ Trống ({gaps})";
         lblChon.Text = $"■ Đang chọn ({count})";
+        if (retired)
+        {
+            lblTrangThaiSoDo.Text = "Để mở lại phòng, chọn Hoạt động rồi bấm Cập nhật.";
+            return;
+        }
         if (!_layoutLoaded) return;
         lblThongTinPhong.Text = $"{SelectedRoom?.Name}   ·   {total} ghế";
         if (needsPreview)

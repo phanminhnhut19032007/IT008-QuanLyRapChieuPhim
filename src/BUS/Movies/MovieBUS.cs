@@ -13,6 +13,21 @@ public sealed class MovieBUS
         => _dal.SearchMoviesAsync(keyword, status, cancellation);
 
     public bool Insert(Movie movie, ImageUpload? poster = null) => Save(movie, poster, _dal.Insert);
+    public bool TryUpdate(Movie movie, ImageUpload? poster, out string warning)
+    {
+        warning = string.Empty;
+        try
+        {
+            return Update(movie, poster);
+        }
+        catch (ReleaseDateConflictException error)
+        {
+            // Save đã hoàn tác cả ảnh vừa tải lên nếu có.
+            warning = error.Message;
+            return false;
+        }
+    }
+
     public bool Update(Movie movie, ImageUpload? poster = null)
     {
         string? previous = null;

@@ -8,6 +8,12 @@ using Microsoft.Data.SqlClient;
 
 namespace QuanLyRapChieuPhim.DAL
 {
+    public sealed class ReleaseDateConflictException(DateTime firstShowtime)
+        : InvalidOperationException($"Phim đã có suất chưa hủy lúc {firstShowtime:HH:mm dd/MM/yyyy}. " +
+            $"Ngày khởi chiếu phải từ {firstShowtime:dd/MM/yyyy} trở về trước.")
+    {
+    }
+
     public class MovieDAL
     {
         // Lấy thông tin phim và ghép các thể loại
@@ -126,6 +132,22 @@ namespace QuanLyRapChieuPhim.DAL
 
             using var transaction = conn.BeginTransaction();
 
+            // Chỉ chặn khi dời ngày khởi chiếu muộn hơn. Giữ khóa đến khi cập nhật xong.
+            if (!isNew)
+            {
+                using var check = new SqlCommand(@"
+                    SELECT MIN(lc.ThoiGianBatDau)
+                    FROM dbo.Phim AS ph WITH (UPDLOCK, HOLDLOCK)
+                    JOIN dbo.LichChieu AS lc WITH (HOLDLOCK) ON lc.MaPhim = ph.MaPhim
+                    WHERE ph.MaPhim = @MaPhim AND ph.NgayKhoiChieu < @NgayKhoiChieu
+                      AND lc.TrangThai <> N'Đã hủy'
+                      AND lc.ThoiGianBatDau < @NgayKhoiChieu", conn, transaction);
+                check.Parameters.Add("@MaPhim", SqlDbType.Int).Value = maPhim;
+                check.Parameters.Add("@NgayKhoiChieu", SqlDbType.Date).Value = m.releasedate.Value.Date;
+                if (check.ExecuteScalar() is DateTime firstShowtime)
+                    throw new ReleaseDateConflictException(firstShowtime);
+            }
+
             string query = isNew
                 ? @"INSERT INTO dbo.Phim
                     (TenPhim, ThoiLuong, NgayKhoiChieu,
@@ -149,7 +171,13 @@ namespace QuanLyRapChieuPhim.DAL
                         Trailer = @Trailer,
                         MoTa = @MoTa
                     OUTPUT deleted.Poster
-                    WHERE MaPhim = @MaPhim";
+                    WHERE MaPhim = @MaPhim
+                      AND (@TrangThai <> N'Ngừng chiếu' OR NOT EXISTS (
+                          SELECT 1 FROM dbo.LichChieu AS lc WITH (UPDLOCK, HOLDLOCK)
+                          WHERE lc.MaPhim = @MaPhim
+                            AND lc.TrangThai <> N'Đã hủy'
+                            AND lc.ThoiGianKetThuc > DATEADD(HOUR, 7, GETUTCDATE())
+                      ))";
 
             using (var cmd = new SqlCommand(
                 query, conn, transaction))
@@ -258,9 +286,14 @@ namespace QuanLyRapChieuPhim.DAL
                 || id <= 0)
                 return false;
 
+            // Kiểm tra mọi suất chiếu ngay trong lệnh xóa, kể cả suất cũ và chưa bán vé.
             string query = @"DELETE FROM dbo.Phim
                              OUTPUT deleted.Poster
-                             WHERE MaPhim = @MaPhim";
+                             WHERE MaPhim = @MaPhim
+                               AND NOT EXISTS (
+                                   SELECT 1 FROM dbo.LichChieu WITH (UPDLOCK, HOLDLOCK)
+                                   WHERE MaPhim = @MaPhim
+                               )";
 
             SqlParameter[] parameters =
             {
