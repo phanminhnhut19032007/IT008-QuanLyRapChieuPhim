@@ -10,7 +10,7 @@
 
 | Họ và tên | MSSV | Mảng phụ trách chính | Màn hình (Form) đảm nhận |
 |---|---|---|---|
-| Phan Minh Nhựt (Nhóm trưởng) | 25521354 | Backend và CSDL: thiết kế 12 bảng SQL (chuẩn hóa 3NF), kiến trúc 3 lớp, đăng nhập và đăng ký | Toàn bộ 12 bảng SQL, DataProvider, transaction đặt vé, Form Đăng nhập/Đăng ký, Đổi mật khẩu |
+| Phan Minh Nhựt  | 25521354 | Backend và CSDL: thiết kế 12 bảng SQL (chuẩn hóa 3NF), kiến trúc 3 lớp, đăng nhập và đăng ký | Toàn bộ 12 bảng SQL, DataProvider, transaction đặt vé, Form Đăng nhập/Đăng ký, Đổi mật khẩu |
 | Lê Đại Lợi | 25521022 | Quản lý phim, phòng chiếu, lịch chiếu (Admin) | Form Quản lý phim, Form Lịch chiếu, Form Trang chủ người dùng |
 | Hoàng Bảo Kha | 25520761 | Đặt vé, sơ đồ chọn ghế (Khách hàng) và quản lý bắp nước (Admin) | Form Đặt vé chọn ghế, Form Bắp nước |
 | Nguyễn Trọng Nhân | 25521292 | Khách hàng, hồ sơ và lịch sử đặt vé, thống kê doanh thu và báo cáo | Form Hồ sơ và Lịch sử vé (`frmLichSuVe`), Form Quản lý khách hàng (`frmKhachHang`), Form Thống kê, báo cáo Word |
