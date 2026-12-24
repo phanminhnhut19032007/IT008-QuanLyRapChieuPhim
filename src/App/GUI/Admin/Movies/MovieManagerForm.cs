@@ -91,7 +91,6 @@ namespace Cinema
 
             // 2. Sidebar bên trái
             _sidebar.Dock = DockStyle.Left;
-            _sidebar.SetActiveItem("MOVIES");
 
             // 3. Xây dựng giao diện.
             // Control add SAU sẽ được dock TRƯỚC (nằm trên cùng), nên thứ tự phải là:
@@ -476,7 +475,8 @@ namespace Cinema
             if (_saving) return false;
             _saving = true;
             _search?.Cancel();
-            _pnlMainContent.Enabled = _sidebar.Enabled = false;
+            // CanLeavePage dùng _saving để chặn chuyển trang và đóng form trong khi lưu.
+            _pnlMainContent.Enabled = false;
             try
             {
                 if (!await save() || IsDisposed || Disposing) return false;
@@ -486,7 +486,7 @@ namespace Cinema
             finally
             {
                 _saving = false;
-                if (!IsDisposed && !Disposing) _pnlMainContent.Enabled = _sidebar.Enabled = true;
+                if (!IsDisposed && !Disposing) _pnlMainContent.Enabled = true;
             }
         }
 

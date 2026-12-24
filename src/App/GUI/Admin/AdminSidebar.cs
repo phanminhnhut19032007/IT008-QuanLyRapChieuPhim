@@ -17,12 +17,14 @@ namespace Cinema.Controls
         private const int CollapsedWidth = 64;
 
         private bool _isExpanded = true;
-        private string _activeKey = "MOVIES";
+        private string _activeKey = string.Empty;
 
         private readonly Panel _pnlTop = new Panel();
         private readonly Button _btnToggle = new Button();
         private readonly Label _lblAdminTitle = new Label();
-        private readonly FlowLayoutPanel _flowMenu = new FlowLayoutPanel();
+        private readonly DoubleBufferedFlowPanel _flowMenu = new DoubleBufferedFlowPanel();
+        private Bitmap _winterScene;
+        private int _sceneDpi;
 
         private readonly List<(string Key, string Icon, string Text, Button Btn, Panel Indicator)> _menuItems = new();
 
@@ -84,6 +86,7 @@ namespace Cinema.Controls
             _flowMenu.BackColor = SidebarBg;
             _flowMenu.Padding = new Padding(0, 12, 0, 12);
             _flowMenu.Resize += (_, _) => _flowMenu.Invalidate();
+            _flowMenu.DpiChangedAfterParent += (_, _) => _flowMenu.Invalidate();
             _flowMenu.Paint += PaintWinterScene;
 
             // Danh sách các tab quản lý dành cho Admin
@@ -106,7 +109,39 @@ namespace Cinema.Controls
             int height = width * 5 / 8;
             int top = _flowMenu.ClientSize.Height - height;
             if (top < _menuItems[^1].Btn.Parent.Bottom + _flowMenu.Padding.Bottom) return;
-            ChristmasArtwork.Draw(e.Graphics, new Rectangle(0, top, width, height), ChristmasArtwork.Layout.Sidebar);
+            var bounds = new Rectangle(0, top, width, height);
+            if (height <= 0 || !bounds.IntersectsWith(e.ClipRectangle)) return;
+
+            // Chiều cao menu chỉ làm đổi vị trí của tranh. Dùng lại ảnh khi kích thước tranh và DPI vẫn giữ nguyên.
+            if (_winterScene?.Size != bounds.Size || _sceneDpi != _flowMenu.DeviceDpi)
+            {
+                var next = new Bitmap(width, height);
+                try
+                {
+                    using var graphics = Graphics.FromImage(next);
+                    ChristmasArtwork.Draw(graphics, new Rectangle(Point.Empty, bounds.Size), ChristmasArtwork.Layout.Sidebar);
+                }
+                catch
+                {
+                    next.Dispose();
+                    throw;
+                }
+
+                _winterScene?.Dispose();
+                _winterScene = next;
+                _sceneDpi = _flowMenu.DeviceDpi;
+            }
+            e.Graphics.DrawImageUnscaled(_winterScene, bounds.Location);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _winterScene?.Dispose();
+                _winterScene = null;
+            }
+            base.Dispose(disposing);
         }
 
         private void AddMenuItem(string key, string icon, string label)
@@ -152,11 +187,8 @@ namespace Cinema.Controls
                     btn.BackColor = SidebarBg;
             };
 
-            btn.Click += (s, e) =>
-            {
-                SetActiveItem(key);
-                MenuItemClicked?.Invoke(key);
-            };
+            // Form cha xác nhận chuyển trang trước khi đổi màu, kể cả khi người dùng hủy bỏ bản nháp.
+            btn.Click += (s, e) => MenuItemClicked?.Invoke(key);
 
             container.Controls.Add(btn);
             container.Controls.Add(indicator);
@@ -167,9 +199,12 @@ namespace Cinema.Controls
 
         public void SetActiveItem(string key)
         {
+            if (key == _activeKey) return;
+            string previous = _activeKey;
             _activeKey = key;
             foreach (var item in _menuItems)
             {
+                if (item.Key != previous && item.Key != key) continue;
                 bool isActive = item.Key == key;
                 item.Btn.BackColor = isActive ? ItemActiveBg : SidebarBg;
                 item.Btn.ForeColor = isActive ? Accent : CinemaTheme.Muted;
