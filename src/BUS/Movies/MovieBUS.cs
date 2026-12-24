@@ -20,7 +20,7 @@ public sealed class MovieBUS
         {
             return Update(movie, poster);
         }
-        catch (ReleaseDateConflictException error)
+        catch (Exception error) when (error is ReleaseDateConflictException or MovieDurationConflictException)
         {
             // Save đã hoàn tác cả ảnh vừa tải lên nếu có.
             warning = error.Message;

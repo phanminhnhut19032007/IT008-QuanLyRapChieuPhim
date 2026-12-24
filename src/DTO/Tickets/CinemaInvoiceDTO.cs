@@ -1,5 +1,6 @@
 namespace Cinema.DTO.SqlServer;
 
+// Một hóa đơn tập hợp các vé và món của cùng đơn. Màn xác nhận cũng dùng cấu trúc này để xem trước báo giá.
 public sealed class CinemaInvoiceDTO
 {
     public int Id { get; set; }

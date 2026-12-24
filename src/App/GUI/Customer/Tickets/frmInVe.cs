@@ -16,6 +16,7 @@ public sealed partial class frmInVe : CinemaForm
         Text = $"Vé điện tử · Hóa đơn #{invoiceId}";
         preview.AccessibleName = $"Vé điện tử #{invoiceId} • " +
             string.Join(", ", invoice.Tickets.Select(t => $"{t.Movie} {t.Room} {t.Seat}"));
+        // Dùng chung ảnh được dựng từ hóa đơn cho cả phần xem trước và tệp vé khách lưu.
         preview.Image = TicketImage.Create(invoice);
         viewport.Resize += (_, _) => FitTicket();
         Shown += (_, _) => FitTicket();
@@ -46,6 +47,7 @@ public sealed partial class frmInVe : CinemaForm
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         try
         {
+            // Ghi ảnh gốc ở định dạng PNG để mã QR giữ được độ nét dù khung xem trước đang thu nhỏ.
             using var output = dialog.OpenFile();
             preview.Image.Save(output, ImageFormat.Png);
         }

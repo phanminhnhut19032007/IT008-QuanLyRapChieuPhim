@@ -50,7 +50,7 @@ namespace QuanLyRapChieuPhim.DAL
                     kh.SoDienThoai,
                     kh.Email,
                     kh.DiemTichLuy,
-                    kh.TenDangNhap,
+                    tk.TenDangNhap,
                     tk.TrangThai AS TrangThaiTaiKhoan,
                     CASE
                         WHEN tk.TenDangNhap IS NULL THEN N'Chưa có tài khoản'
@@ -58,7 +58,7 @@ namespace QuanLyRapChieuPhim.DAL
                         ELSE N'Bị khóa'
                     END AS TrangThai
                 FROM dbo.KhachHang AS kh
-                LEFT JOIN dbo.TaiKhoan AS tk ON tk.TenDangNhap = kh.TenDangNhap
+                LEFT JOIN dbo.TaiKhoan AS tk ON tk.TenDangNhap = kh.TenDangNhap AND tk.Quyen = N'KhachHang'
                 WHERE
                     (@TuKhoa = N'' OR kh.HoTen LIKE N'%' + @TuKhoa + N'%' OR kh.SoDienThoai LIKE N'%' + @TuKhoa + N'%')
                     AND (
@@ -121,18 +121,24 @@ namespace QuanLyRapChieuPhim.DAL
             return result.Rows.Count;
         }
 
-        public int CapNhatTrangThaiTaiKhoan(string tenDangNhap, bool trangThai)
+        public int DoiTrangThaiTaiKhoan(int maKH, string tenDangNhap, bool trangThaiCu)
         {
+            // Chỉ đổi nếu khách vẫn liên kết đúng tài khoản và trạng thái chưa thay đổi.
             const string query = @"
-                UPDATE dbo.TaiKhoan
-                SET TrangThai = @TrangThai
-                WHERE TenDangNhap = @TenDangNhap AND Quyen = N'KhachHang';";
+                UPDATE tk
+                SET TrangThai = @TrangThaiMoi
+                FROM dbo.TaiKhoan AS tk
+                JOIN dbo.KhachHang AS kh WITH (HOLDLOCK) ON kh.TenDangNhap = tk.TenDangNhap
+                WHERE kh.MaKH = @MaKH AND tk.TenDangNhap = @TenDangNhap
+                  AND tk.Quyen = N'KhachHang' AND tk.TrangThai = @TrangThaiCu;";
 
             return provider.ExecuteNonQuery(
                 CommandType.Text,
                 query,
+                new SqlParameter("@MaKH", SqlDbType.Int) { Value = maKH },
                 new SqlParameter("@TenDangNhap", SqlDbType.VarChar, 50) { Value = tenDangNhap },
-                new SqlParameter("@TrangThai", SqlDbType.Bit) { Value = trangThai });
+                new SqlParameter("@TrangThaiCu", SqlDbType.Bit) { Value = trangThaiCu },
+                new SqlParameter("@TrangThaiMoi", SqlDbType.Bit) { Value = !trangThaiCu });
         }
     }
 }

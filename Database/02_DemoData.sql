@@ -3,6 +3,7 @@
 -- Cập nhật tại chỗ 10 phim mẫu cũ theo tên và poster, giữ MaPhim và các vé.
 -- Các trường thông tin phim, trailer và liên kết thể loại mẫu sẽ được đồng bộ lại.
 -- Giữ trạng thái phim đã có. Phim mới dùng trạng thái Đang chiếu để thử đặt vé.
+-- Giữ thời lượng phim đang có suất chiếu dở hoặc suất tương lai đã bán vé.
 -- Lịch chiếu mô phỏng hai ngày tới theo giờ Việt Nam, độc lập với ngày công chiếu.
 -- Trên Azure SQL, kết nối trực tiếp tới CinemaDB trước khi chạy.
 
@@ -129,13 +130,34 @@ BEGIN TRY
         THROW 50031, N'Trùng phim hoặc poster khác mẫu. Xem các dòng trên và kiểm tra trước khi chạy lại.', 1;
     END;
 
+    -- Chỉ đổi thời lượng khi có thể cập nhật đồng thời tất cả suất tương lai của phim.
+    DECLARE @DoiThoiLuong TABLE (MaPhim INT PRIMARY KEY, ThoiLuong INT);
+    DECLARE @HienTai DATETIME = DATEADD(HOUR, 7, GETUTCDATE());
+    INSERT @DoiThoiLuong (MaPhim, ThoiLuong)
+    SELECT p.MaPhim, m.ThoiLuong
+    FROM dbo.Phim p JOIN @DaCo d ON d.MaPhim = p.MaPhim
+    JOIN @PhimMau m ON m.STT = d.STT
+    WHERE p.ThoiLuong <> m.ThoiLuong AND NOT EXISTS (
+        SELECT 1 FROM dbo.LichChieu lc WITH (UPDLOCK, HOLDLOCK)
+        WHERE lc.MaPhim = p.MaPhim AND lc.TrangThai <> N'Đã hủy'
+          AND lc.ThoiGianKetThuc > @HienTai
+          AND (lc.ThoiGianBatDau <= @HienTai OR EXISTS (
+              SELECT 1 FROM dbo.Ve v WITH (UPDLOCK, HOLDLOCK) WHERE v.MaLichChieu = lc.MaLichChieu))
+    );
+
     UPDATE p
-    SET TenPhim = m.TenPhim, ThoiLuong = m.ThoiLuong, NgayKhoiChieu = m.NgayKhoiChieu,
+    SET TenPhim = m.TenPhim, ThoiLuong = COALESCE(t.ThoiLuong, p.ThoiLuong), NgayKhoiChieu = m.NgayKhoiChieu,
         QuocGia = m.QuocGia, DoTuoi = m.DoTuoi, Poster = m.Poster,
         Trailer = m.Trailer, MoTa = m.MoTa
     FROM dbo.Phim p
     JOIN @DaCo d ON d.MaPhim = p.MaPhim
-    JOIN @PhimMau m ON m.STT = d.STT;
+    JOIN @PhimMau m ON m.STT = d.STT
+    LEFT JOIN @DoiThoiLuong t ON t.MaPhim = p.MaPhim;
+
+    -- Bao gồm cả suất ngoài hai ngày demo. Trigger sẽ hủy giao dịch nếu lịch mới bị trùng.
+    UPDATE lc SET ThoiGianKetThuc = DATEADD(MINUTE, t.ThoiLuong, lc.ThoiGianBatDau)
+    FROM dbo.LichChieu lc JOIN @DoiThoiLuong t ON t.MaPhim = lc.MaPhim
+    WHERE lc.TrangThai <> N'Đã hủy' AND lc.ThoiGianBatDau > @HienTai;
 
     INSERT INTO dbo.Phim
         (TenPhim, ThoiLuong, NgayKhoiChieu, QuocGia, DoTuoi, Poster, Trailer, MoTa, TrangThai)
@@ -238,6 +260,7 @@ BEGIN TRY
       AND NOT EXISTS (
           SELECT 1 FROM dbo.LichChieu k
           WHERE k.MaPhong = lc.MaPhong AND k.MaLichChieu <> lc.MaLichChieu
+            AND k.TrangThai <> N'Đã hủy'
             AND m.BatDau < DATEADD(MINUTE, 15, k.ThoiGianKetThuc)
             AND k.ThoiGianBatDau < DATEADD(MINUTE, m.ThoiLuong + 15, m.BatDau)
       );
@@ -247,10 +270,11 @@ BEGIN TRY
     SELECT m.MaPhim, m.MaPhong, m.BatDau,
            DATEADD(MINUTE, m.ThoiLuong, m.BatDau), m.GiaVe, N'Sắp chiếu'
     FROM @LichMau m
-    -- Bỏ qua lịch đã có hoặc lịch xung đột khoảng dọn phòng 15 phút.
+    -- Chỉ suất chưa hủy mới giữ phòng và khoảng dọn phòng 15 phút.
     WHERE NOT EXISTS (
         SELECT 1 FROM dbo.LichChieu lc
         WHERE lc.MaPhong = m.MaPhong
+          AND lc.TrangThai <> N'Đã hủy'
           AND m.BatDau < DATEADD(MINUTE, 15, lc.ThoiGianKetThuc)
           AND lc.ThoiGianBatDau < DATEADD(MINUTE, m.ThoiLuong + 15, m.BatDau)
     );
@@ -335,6 +359,7 @@ BEGIN TRY
     FROM dbo.LichChieu lc JOIN dbo.Phim p ON p.MaPhim = lc.MaPhim
     JOIN @PhimMau m ON m.TenPhim = p.TenPhim
     WHERE lc.ThoiGianBatDau > DATEADD(HOUR, 7, GETUTCDATE())
+      AND lc.TrangThai <> N'Đã hủy'
       AND lc.ThoiGianKetThuc <> DATEADD(MINUTE, p.ThoiLuong, lc.ThoiGianBatDau)
     ORDER BY lc.ThoiGianBatDau;
 
@@ -355,6 +380,7 @@ BEGIN TRY
     SELECT N'Suất chiếu (2 ngày Demo)', COUNT(*) FROM dbo.LichChieu lc
         JOIN dbo.PhongChieu p ON p.MaPhong = lc.MaPhong JOIN @PhongMau m ON m.TenPhong = p.TenPhong
         WHERE lc.ThoiGianBatDau >= @NgayBatDau AND lc.ThoiGianBatDau < DATEADD(DAY, 2, @NgayBatDau)
+          AND lc.TrangThai <> N'Đã hủy'
     UNION ALL
     SELECT N'Dịch vụ', COUNT(*) FROM dbo.DichVu d JOIN @DichVuMau m ON m.TenDichVu = d.TenDichVu
     UNION ALL

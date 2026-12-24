@@ -40,6 +40,7 @@ public sealed partial class frmLichChieu : CinemaForm
             button.ForeColor = i == 0 ? Color.White : CinemaTheme.Text;
             button.AutoSize = false;
             button.Dock = DockStyle.Fill;
+            // Nút ngày và lịch chọn ngày cùng đi qua ValueChanged để chỉ có một luồng tải lịch.
             button.Click += (_, _) => dtpNgayChieu.Value = day;
             days.Controls.Add(button, i, 0);
         }
@@ -61,6 +62,7 @@ public sealed partial class frmLichChieu : CinemaForm
     {
         if (!_ready)
         {
+            // Lấy ngày từ BUS theo giờ máy chủ để mốc Hôm nay và giới hạn ngày đặt khớp với dữ liệu suất chiếu.
             _ready = await Work(_showtimes.Today, today =>
             {
                 dtpNgayChieu.Value = today;
@@ -90,6 +92,7 @@ public sealed partial class frmLichChieu : CinemaForm
     private void BindMovies(List<CinemaShowtimeDTO> rows)
     {
         _rows = rows;
+        // Mỗi phim chỉ xuất hiện một lần trong bộ lọc. Giữ lựa chọn cũ nếu ngày vừa tải vẫn có phim đó.
         int previous = (cboLocPhim.SelectedItem as CinemaMovieDTO)?.Id ?? 0;
         var options = rows.DistinctBy(r => r.MovieId).OrderBy(r => r.Movie)
             .Select(r => new CinemaMovieDTO { Id = r.MovieId, Name = r.Movie }).ToList();
@@ -111,6 +114,7 @@ public sealed partial class frmLichChieu : CinemaForm
     private void ApplyFilter()
     {
         int id = (cboLocPhim.SelectedItem as CinemaMovieDTO)?.Id ?? 0;
+        // Lọc trên danh sách của ngày đã tải rồi gom theo mã phim. Mỗi nhóm dùng chung poster và có một nút cho từng suất.
         var groups = _rows.Where(r => id == 0 || r.MovieId == id)
             .OrderBy(r => r.Start).GroupBy(r => r.MovieId).ToList();
         lblCount.Text = groups.Count == 0 ? "Chưa có suất chiếu. Hãy chọn ngày khác."
@@ -143,6 +147,7 @@ public sealed partial class frmLichChieu : CinemaForm
             card.Controls.Add(slots, 1, 1);
             foreach (var slot in group)
             {
+                // Giá trên nút là giá cơ bản của suất. Phụ thu chỉ xác định được sau khi khách chọn vị trí.
                 var button = BookingStyle.Action($"{slot.Start:HH:mm} – {slot.End:HH:mm}   ·   {slot.Room}\nTừ {CinemaTheme.Amount(slot.BasePrice)}");
                 button.UseMnemonic = false;
                 button.Cursor = Cursors.Hand;
@@ -188,10 +193,12 @@ public sealed partial class frmLichChieu : CinemaForm
     private async Task Book(CinemaShowtimeDTO showtime)
     {
         if (_booking is null) return;
+        // Truyền thêm các suất cùng phim trong ngày để khách đổi giờ ngay trên màn chọn ghế.
         var sameMovie = _rows.Where(row => row.MovieId == showtime.MovieId).OrderBy(row => row.Start).ToList();
         using var form = new frmBanVe(_booking, showtime.Id, sameMovie);
         var result = await form.ShowInsideAsync(this);
         if (IsDisposed) return;
+        // Chỉ mở vé điện tử khi bước thanh toán trả về mã hóa đơn. Đọc lại đơn đã lưu để in đúng số tiền thực thu.
         if (result == DialogResult.OK && form.InvoiceId is int id)
         {
             await Work(() => _booking.GetInvoice(id), invoice =>

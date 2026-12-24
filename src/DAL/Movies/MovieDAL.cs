@@ -14,6 +14,9 @@ namespace QuanLyRapChieuPhim.DAL
     {
     }
 
+    public sealed class MovieDurationConflictException(string message, Exception? cause = null)
+        : InvalidOperationException(message, cause);
+
     public class MovieDAL
     {
         // Lấy thông tin phim và ghép các thể loại
@@ -170,7 +173,7 @@ namespace QuanLyRapChieuPhim.DAL
                         DoTuoi = @DoTuoi,
                         Trailer = @Trailer,
                         MoTa = @MoTa
-                    OUTPUT deleted.Poster
+                    OUTPUT deleted.Poster, deleted.ThoiLuong
                     WHERE MaPhim = @MaPhim
                       AND (@TrangThai <> N'Ngừng chiếu' OR NOT EXISTS (
                           SELECT 1 FROM dbo.LichChieu AS lc WITH (UPDLOCK, HOLDLOCK)
@@ -196,13 +199,15 @@ namespace QuanLyRapChieuPhim.DAL
                         "@MaPhim", SqlDbType.Int)
                         .Value = maPhim;
 
-                    var oldValue = cmd.ExecuteScalar();
-                    if (oldValue == null)
+                    int oldDuration;
+                    using (var reader = cmd.ExecuteReader())
                     {
-                        transaction.Rollback();
-                        return false;
+                        if (!reader.Read()) return false;
+                        previousPoster = reader.IsDBNull(0) ? null : reader.GetString(0);
+                        oldDuration = reader.GetInt32(1);
                     }
-                    previousPoster = oldValue as string;
+                    if (oldDuration != m.duration)
+                        UpdateShowtimeEnds(conn, transaction, maPhim, m.duration);
                 }
             }
 
@@ -276,6 +281,58 @@ namespace QuanLyRapChieuPhim.DAL
             m.id = maPhim.ToString();
 
             return true;
+        }
+
+        // Phim đã được khóa bởi UPDATE. Giữ khóa trên lịch và vé tới khi lưu xong cả thể loại.
+        private static void UpdateShowtimeEnds(SqlConnection conn, SqlTransaction transaction,
+            int movieId, int duration)
+        {
+            const string sql = """
+                DECLARE @Lich TABLE (Id int PRIMARY KEY, BatDau datetime, KetThuc datetime);
+                INSERT @Lich
+                SELECT MaLichChieu, ThoiGianBatDau, ThoiGianKetThuc
+                FROM dbo.LichChieu WITH (UPDLOCK, HOLDLOCK)
+                WHERE MaPhim = @MaPhim AND TrangThai <> N'Đã hủy'
+                  AND ThoiGianKetThuc > DATEADD(HOUR, 7, GETUTCDATE());
+
+                DECLARE @HienTai datetime = DATEADD(HOUR, 7, GETUTCDATE());
+                DECLARE @CanhBao nvarchar(250);
+                SELECT TOP (1) @CanhBao = CONCAT(N'Không thể đổi thời lượng phim. Suất #', l.Id,
+                    N' lúc ', CONVERT(char(5), l.BatDau, 108), N' ', CONVERT(char(10), l.BatDau, 103),
+                    CASE WHEN l.BatDau <= @HienTai THEN N' đang chiếu.' ELSE N' đã bán vé.' END)
+                FROM @Lich l
+                WHERE l.KetThuc > @HienTai AND (l.BatDau <= @HienTai OR EXISTS (
+                    SELECT 1 FROM dbo.Ve v WITH (UPDLOCK, HOLDLOCK) WHERE v.MaLichChieu = l.Id))
+                ORDER BY l.BatDau, l.Id;
+
+                IF @CanhBao IS NOT NULL
+                BEGIN
+                    SELECT @CanhBao;
+                    RETURN;
+                END;
+
+                -- Trigger chống trùng lịch kiểm tra toàn bộ giờ mới, kể cả khoảng dọn phòng.
+                UPDATE lc SET ThoiGianKetThuc = DATEADD(MINUTE, @ThoiLuong, l.BatDau)
+                FROM dbo.LichChieu lc JOIN @Lich l ON l.Id = lc.MaLichChieu
+                WHERE l.BatDau > @HienTai;
+                """;
+            using var cmd = new SqlCommand(sql, conn, transaction);
+            cmd.Parameters.Add("@MaPhim", SqlDbType.Int).Value = movieId;
+            cmd.Parameters.Add("@ThoiLuong", SqlDbType.Int).Value = duration;
+            try
+            {
+                if (cmd.ExecuteScalar() is string warning)
+                    throw new MovieDurationConflictException(warning);
+            }
+            catch (SqlException ex) when (ex.Number is 50001 or 517 or 1205)
+            {
+                throw new MovieDurationConflictException(ex.Number switch
+                {
+                    50001 => "Thời lượng mới làm trùng lịch hoặc không đủ 15 phút dọn phòng. Hãy điều chỉnh lịch chiếu trước.",
+                    517 => "Thời lượng mới làm giờ kết thúc vượt phạm vi ngày giờ cho phép.",
+                    _ => "Lịch chiếu đang được cập nhật. Hãy tải lại và thử lại."
+                }, ex);
+            }
         }
 
         // 7. Xem trước và kiểm tra lại toàn bộ lịch của phim khi xác nhận xóa.

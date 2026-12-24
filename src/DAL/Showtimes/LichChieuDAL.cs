@@ -6,17 +6,22 @@ namespace Cinema.DAL.SqlServer;
 
 public sealed class LichChieuDAL(SqlCinemaDatabase database)
 {
-    private const string ShowtimeSelect = """
+    // Lịch chiếu và vé cùng tính trạng thái theo giờ Việt Nam của máy chủ SQL.
+    internal const string ShowtimeStatusSql = """
+        CASE
+            WHEN lc.TrangThai <> N'Sắp chiếu' THEN lc.TrangThai
+            WHEN lc.ThoiGianKetThuc <= DATEADD(HOUR, 7, GETUTCDATE()) THEN N'Đã kết thúc'
+            WHEN lc.ThoiGianBatDau <= DATEADD(HOUR, 7, GETUTCDATE()) THEN N'Đang chiếu'
+            ELSE N'Sắp chiếu'
+        END
+        """;
+
+    private const string ShowtimeSelect = $"""
         SELECT lc.MaLichChieu, lc.MaPhim, ph.TenPhim, lc.MaPhong, p.TenPhong,
                lc.ThoiGianBatDau, lc.ThoiGianKetThuc, lc.GiaVeCoBan,
-               CASE
-                   WHEN lc.TrangThai <> N'Sắp chiếu' THEN lc.TrangThai
-                   WHEN lc.ThoiGianKetThuc <= DATEADD(HOUR, 7, GETUTCDATE()) THEN N'Đã kết thúc'
-                   WHEN lc.ThoiGianBatDau <= DATEADD(HOUR, 7, GETUTCDATE()) THEN N'Đang chiếu'
-                   ELSE N'Sắp chiếu'
-               END AS TrangThai,
+               {ShowtimeStatusSql} AS TrangThai,
                (SELECT COUNT(*) FROM dbo.Ve AS v WHERE v.MaLichChieu = lc.MaLichChieu),
-               ph.Poster, ph.ThoiLuong,
+               ph.Poster, DATEDIFF(MINUTE, lc.ThoiGianBatDau, lc.ThoiGianKetThuc),
                (SELECT STRING_AGG(CAST(t.TenTheLoai AS nvarchar(max)), N', ')
                 FROM dbo.Phim_TheLoai pt JOIN dbo.TheLoai t ON pt.MaTheLoai = t.MaTheLoai
                 WHERE pt.MaPhim = ph.MaPhim)

@@ -6,6 +6,7 @@ namespace Cinema.DAL.SqlServer;
 
 public sealed class PhongChieuDAL(SqlCinemaDatabase database)
 {
+    // LEFT JOIN giữ cả phòng chưa có ghế. Sức chứa bỏ qua ô trống nhưng vẫn tính ghế đang bảo trì.
     public List<CinemaRoomDTO> GetAll() => database.Read("""
         SELECT p.MaPhong, p.TenPhong, COUNT(g.MaGhe), p.TrangThai,
                CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.LichChieu l WHERE l.MaPhong = p.MaPhong)
@@ -34,6 +35,7 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
                 VALUES (@Ten, @TrangThai);
                 """, Text("@Ten", 50, name), Text("@TrangThai", 50, status));
 
+        // Khi có trạng thái cũ, chỉ cập nhật đúng phiên bản trạng thái admin đã xem. Nếu thiếu, tránh vô tình mở lại phòng đã ngừng.
         return database.Execute("""
             UPDATE dbo.PhongChieu SET TenPhong = @Ten, TrangThai = @TrangThai
             WHERE MaPhong = @MaPhong
@@ -60,6 +62,7 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
     {
         try
         {
+            // Đối chiếu tên, trạng thái, số ghế và kiểm tra cả lịch lẫn vé trong cùng lệnh. Không trả về mã phòng nếu điều kiện đã đổi.
             return database.Read("""
                 DELETE FROM dbo.PhongChieu
                 OUTPUT deleted.MaPhong
@@ -96,6 +99,7 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
         return seats.Count;
     }
 
+    // Khóa phòng rồi đọc sơ đồ trong cùng giao dịch. Nếu dừng trước Commit, giao dịch chưa hoàn tất sẽ được hoàn tác khi giải phóng.
     private bool WriteLayout(int roomId, IReadOnlyList<CinemaSeatDTO> expected, IReadOnlyList<CinemaSeatDTO> desired)
     {
         using var connection = database.Open();
@@ -120,6 +124,7 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
                 stored.Add(seat.Id, seat);
             }
 
+        // So từng ghế đang lưu với bản đã tải, kể cả lối đi. Chỉ so số lượng sẽ bỏ sót trường hợp admin khác vừa đổi loại ghế.
         if (stored.Count != expected.Count || expected.Any(seat =>
                 !stored.TryGetValue(seat.Id, out var saved) || seat.Name != saved.Name
                 || seat.Type != saved.Type || seat.Surcharge != saved.Surcharge || seat.Side != saved.Side
@@ -127,11 +132,14 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
             return false;
 
         // Một lượt ghi cho cả sơ đồ, giữ nguyên MaGhe và lịch sử vé của các ghế cũ.
+        // Loại Đôi được suy ra từ ViTriDoi trong view. Khi ghi bảng Ghe, lưu loại nền là Thường kèm phía trái hoặc phải.
         var json = System.Text.Json.JsonSerializer.Serialize(desired.Select(s => new
         {
             MaGhe = s.Id, TenGhe = s.Name, LoaiGhe = s.Side == PairSide.None ? s.Type : "Thường",
             PhuThu = s.Surcharge, ViTriDoi = (byte)s.Side, BiKhoa = s.Blocked, BoTrong = s.IsGap
         }));
+        // OPENJSON chuyển bản nháp thành bảng để đối chiếu trước khi xóa, sửa hoặc thêm vị trí.
+        // Ghế từng có vé phải giữ lại. Với suất chưa hủy và chưa kết thúc, còn phải giữ cách ghép và không được khóa hay bỏ trống ghế đã bán.
         using var write = Command(connection, """
             DECLARE @Draft TABLE (MaGhe int, TenGhe varchar(10), LoaiGhe nvarchar(20),
                 PhuThu decimal(18,2), ViTriDoi tinyint, BiKhoa bit, BoTrong bit);
@@ -165,6 +173,7 @@ public sealed class PhongChieuDAL(SqlCinemaDatabase database)
         return true;
     }
 
+    // Hai truy vấn sơ đồ của admin và khách dùng chung tám cột đầu. GheDAL đọc thêm giá và tình trạng bán theo suất.
     internal static CinemaSeatDTO ReadSeat(SqlDataReader reader) => new()
     {
         Id = reader.GetInt32(0), Name = reader.GetString(1),

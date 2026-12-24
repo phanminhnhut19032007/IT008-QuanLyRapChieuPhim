@@ -13,6 +13,7 @@ internal static class SnackImages
         if (LoadLocal(path, size) is { } custom)
             return custom;
 
+        // Nếu không đọc được ảnh riêng, thử chọn ảnh có sẵn theo tên món, không phân biệt hoa thường và dấu tiếng Việt.
         var culture = CultureInfo.GetCultureInfo("vi-VN").CompareInfo;
         bool Has(string term) => culture.IndexOf(name, term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
         string? image = Has("combo") ? "combo" : Has("bắp") || Has("popcorn") || Has("caramel") ? "popcorn"
@@ -30,6 +31,7 @@ internal static class SnackImages
         if (string.IsNullOrWhiteSpace(path)) return null;
         try
         {
+            // Ưu tiên đường dẫn trong thư mục ảnh bắp nước. Nhánh bên dưới hỗ trợ các món cũ còn lưu đường dẫn cục bộ.
             string? absolute = ImageStorage.Resolve(ImageFolder.Snacks, path);
             if (absolute == null)
             {
@@ -58,6 +60,7 @@ internal static class SnackImages
     private static Bitmap Read(Stream stream, int size)
     {
         using var picture = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
+        // Thu phóng theo cạnh dài rồi căn giữa để ảnh không bị méo. Bitmap kết quả dùng được cả khi đã đóng file gốc.
         float scale = (float)size / Math.Max(picture.Width, picture.Height);
         var bitmap = new Bitmap(size, size);
         using var graphics = Graphics.FromImage(bitmap);

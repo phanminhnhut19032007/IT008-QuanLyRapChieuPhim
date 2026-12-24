@@ -116,6 +116,7 @@
             txtTimKiemSDT.Name = "txtTimKiemSDT";
             txtTimKiemSDT.Size = new Size(342, 31);
             txtTimKiemSDT.TabIndex = 1;
+            txtTimKiemSDT.TextChanged += txtTimKiemSDT_TextChanged;
             txtTimKiemSDT.KeyDown += txtTimKiemSDT_KeyDown;
             // 
             // lblLocTrangThai
@@ -206,6 +207,7 @@
             dgvKhachHang.GridColor = Color.FromArgb(130, 82, 78);
             dgvKhachHang.Location = new Point(16, 19);
             dgvKhachHang.Margin = new Padding(3, 4, 3, 4);
+            dgvKhachHang.MultiSelect = false;
             dgvKhachHang.Name = "dgvKhachHang";
             dgvKhachHang.Columns.AddRange(new DataGridViewColumn[] { MaKH, HoTen, SDT, Email, DiemTichLuy, TrangThai });
             dgvKhachHang.ReadOnly = true;
@@ -215,7 +217,8 @@
             dgvKhachHang.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvKhachHang.Size = new Size(816, 401);
             dgvKhachHang.TabIndex = 0;
-            dgvKhachHang.CellClick += dgvKhachHang_CellClick;
+            dgvKhachHang.DataBindingComplete += dgvKhachHang_DataBindingComplete;
+            dgvKhachHang.SelectionChanged += dgvKhachHang_SelectionChanged;
             // 
             // MaKH
             // 

@@ -16,6 +16,7 @@ namespace Cinema
         private readonly LichChieuBUS _showtimes;
         private List<CinemaShowtimeDTO> _rows = [];
         private CinemaShowtimeDTO? _editing;
+        private DateTime? _previewEnd;
         private bool _ready;
         private DateTime _serverTimeAtLoad;
 
@@ -436,7 +437,7 @@ namespace Cinema
             _cboRoom.SelectedValue = row.RoomId;
             _dtpDate.Value = row.Start.Date;
             _dtpStart.Value = row.Start;
-            AutoCalculateEndTime();
+            AutoCalculateEndTime(row.End);
             _numPrice.Value = row.BasePrice;
             _btnAdd.Enabled = false;
             _btnUpdate.Enabled = _btnDelete.Enabled = CanManage(row);
@@ -450,7 +451,7 @@ namespace Cinema
         private DateTime ReadStart() => _dtpDate.Value.Date
             .AddHours(_dtpStart.Value.Hour).AddMinutes(_dtpStart.Value.Minute);
 
-        private void AutoCalculateEndTime()
+        private void AutoCalculateEndTime(DateTime? savedEnd = null)
         {
             var movie = _cboMovie.SelectedItem as CinemaMovieDTO;
             var start = ReadStart();
@@ -461,12 +462,13 @@ namespace Cinema
                 : $"Khởi chiếu ngày {movie.ReleaseDate:dd/MM/yyyy}. Dành {LichChieuBUS.CleanupMinutes} phút dọn phòng sau suất.";
             try
             {
-                _txtEnd.Text = movie != null
-                    ? LichChieuBUS.CalculateEnd(start, movie.DurationMinutes).ToString("dd/MM/yyyy HH:mm")
-                    : "—";
+                // Khi chọn dòng, giữ đúng giờ đã lưu kể cả với phim đã ngừng chiếu.
+                _previewEnd = savedEnd ?? (movie == null ? null : LichChieuBUS.CalculateEnd(start, movie.DurationMinutes));
+                _txtEnd.Text = _previewEnd?.ToString("dd/MM/yyyy HH:mm") ?? "—";
             }
             catch (ArgumentException)
             {
+                _previewEnd = null;
                 _txtEnd.Text = "Thời gian ngoài phạm vi";
             }
         }
@@ -479,11 +481,15 @@ namespace Cinema
                 return;
             }
             int id = _editing?.Id ?? 0;
+            if (_previewEnd is not DateTime end)
+            {
+                MessageBox.Show(this, "Kiểm tra lại giờ bắt đầu và thời lượng phim.");
+                return;
+            }
             var start = ReadStart();
             var price = _numPrice.Value;
             string warning = string.Empty;
-            if (!await Work(() => _showtimes.Save(id, movie.Id, room.Id, start,
-                    LichChieuBUS.CalculateEnd(start, movie.DurationMinutes), price), result => warning = result)
+            if (!await Work(() => _showtimes.Save(id, movie.Id, room.Id, start, end, price), result => warning = result)
                 || IsDisposed || Disposing)
                 return;
             if (warning.Length != 0)

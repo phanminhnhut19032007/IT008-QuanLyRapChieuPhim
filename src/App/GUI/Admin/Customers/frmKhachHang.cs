@@ -17,7 +17,8 @@ namespace QuanLyRapChieuPhim.GUI
     public partial class frmKhachHang : Form
     {
         private readonly KhachHangBUS khachHangBUS = new KhachHangBUS();
-        private KhachHangDTO? khachHangDangChon;
+        private KhachHangDTO? KhachHangDangChon =>
+            dgvKhachHang.SelectedRows is { Count: 1 } rows ? rows[0].DataBoundItem as KhachHangDTO : null;
 
         public frmKhachHang()
         {
@@ -219,22 +220,35 @@ namespace QuanLyRapChieuPhim.GUI
             await HienThiDanhSachKhachHangAsync();
         }
 
-        private async Task HienThiDanhSachKhachHangAsync()
+        private async Task HienThiDanhSachKhachHangAsync(int? chonLaiMaKH = null)
         {
             int version = ++requestVersion;
+            dgvKhachHang.DataSource = null;
+            lblTrangThaiTK.Text = "Đang tải danh sách…";
             try
             {
                 string tuKhoa = txtTimKiemSDT.Text.Trim();
                 string trangThai = cboTrangThai.SelectedItem?.ToString() ?? "Tất cả";
                 var rows = await Task.Run(() => khachHangBUS.TimKiemKhachHang(tuKhoa, trangThai));
-                if (!IsDisposed && !Disposing && version == requestVersion)
-                    dgvKhachHang.DataSource = rows;
+                if (IsDisposed || Disposing || version != requestVersion) return;
+                dgvKhachHang.DataSource = rows;
+                if (chonLaiMaKH is int maKH)
+                    ChonDongKhachHang(maKH);
             }
             catch (Exception ex)
             {
-                if (!IsDisposed && !Disposing && version == requestVersion)
-                    MessageBox.Show("Lỗi khi tải danh sách khách hàng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (IsDisposed || Disposing || version != requestVersion) return;
+                lblTrangThaiTK.Text = "Chưa tải được danh sách";
+                MessageBox.Show(this, "Lỗi khi tải danh sách khách hàng: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private void txtTimKiemSDT_TextChanged(object sender, EventArgs e)
+        {
+            // Bỏ cả kết quả đang chờ của từ khóa cũ trong lúc nhập từ khóa mới.
+            ++requestVersion;
+            dgvKhachHang.DataSource = null;
+            lblTrangThaiTK.Text = "Nhấn Enter để tìm kiếm";
         }
 
         private async void txtTimKiemSDT_KeyDown(object sender, KeyEventArgs e)
@@ -261,56 +275,52 @@ namespace QuanLyRapChieuPhim.GUI
                 await HienThiDanhSachKhachHangAsync();
         }
 
-        private void dgvKhachHang_CellClick(object sender, DataGridViewCellEventArgs e)
+        private void dgvKhachHang_DataBindingComplete(object sender, DataGridViewBindingCompleteEventArgs e)
         {
-            if (e.RowIndex < 0)
-                return;
-
-            khachHangDangChon = dgvKhachHang.Rows[e.RowIndex].DataBoundItem as KhachHangDTO;
-            if (khachHangDangChon == null)
-                return;
-
-            HienThiChiTietKhachHang(khachHangDangChon);
+            // WinForms tự chọn dòng đầu khi gán DataSource. Yêu cầu admin chọn lại sau khi lọc.
+            dgvKhachHang.CurrentCell = null;
+            dgvKhachHang.ClearSelection();
+            HienThiChiTietKhachHang(null);
         }
 
+        private void dgvKhachHang_SelectionChanged(object sender, EventArgs e)
+        {
+            HienThiChiTietKhachHang(KhachHangDangChon);
+        }
 
         private async void button1_Click(object sender, EventArgs e)
         {
-            if (khachHangDangChon == null)
-            {
-                MessageBox.Show("Vui lòng chọn khách hàng cần thay đổi trạng thái.", "Chưa chọn khách hàng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            var khach = KhachHangDangChon;
+            if (!button1.Enabled || khach == null || string.IsNullOrWhiteSpace(khach.TenDangNhap))
                 return;
-            }
 
-            if (string.IsNullOrWhiteSpace(khachHangDangChon.TenDangNhap))
-            {
-                MessageBox.Show("Khách hàng này chưa liên kết tài khoản.", "Không thể cập nhật", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            int maKH = khach.MaKH;
+            string login = khach.TenDangNhap;
+            bool trangThaiCu = khach.TrangThaiTaiKhoan;
+            string thaoTac = trangThaiCu ? "Khóa" : "Mở khóa";
+            if (MessageBox.Show(this, $"{thaoTac} tài khoản “{login}” của {khach.HoTen} (mã KH {maKH})?",
+                "Xác nhận thay đổi trạng thái", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes || KhachHangDangChon != khach)
                 return;
-            }
 
-            bool trangThaiMoi = !khachHangDangChon.TrangThaiTaiKhoan;
-            int maKH = khachHangDangChon.MaKH;
-            var login = khachHangDangChon.TenDangNhap;
             Enabled = false;
             try
             {
-                await Task.Run(() => khachHangBUS.CapNhatTrangThaiTaiKhoan(login, trangThaiMoi));
+                bool daDoi = await Task.Run(() => khachHangBUS.ThuDoiTrangThaiTaiKhoan(maKH, login, trangThaiCu));
                 if (IsDisposed || Disposing) return;
-                khachHangDangChon.TrangThaiTaiKhoan = trangThaiMoi;
-                khachHangDangChon.TrangThai = trangThaiMoi ? "Hoạt động" : "Bị khóa";
-                HienThiChiTietKhachHang(khachHangDangChon);
-                await HienThiDanhSachKhachHangAsync();
+                await HienThiDanhSachKhachHangAsync(daDoi ? maKH : null);
                 if (IsDisposed || Disposing) return;
-                ChonDongKhachHang(maKH);
-                MessageBox.Show(
-                    trangThaiMoi ? "Đã mở khóa tài khoản." : "Đã khóa tài khoản.",
-                    "Cập nhật trạng thái",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+                MessageBox.Show(this, daDoi
+                    ? $"Đã {thaoTac.ToLowerInvariant()} tài khoản “{login}”."
+                    : "Tài khoản hoặc trạng thái đã thay đổi. Hãy kiểm tra lại trước khi thao tác.",
+                    "Cập nhật trạng thái", MessageBoxButtons.OK,
+                    daDoi ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Lỗi khi cập nhật trạng thái tài khoản: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (IsDisposed || Disposing) return;
+                dgvKhachHang.ClearSelection();
+                MessageBox.Show(this, "Lỗi khi cập nhật trạng thái tài khoản: " + ex.Message, "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
@@ -318,19 +328,19 @@ namespace QuanLyRapChieuPhim.GUI
             }
         }
 
-        private void HienThiChiTietKhachHang(KhachHangDTO khachHang)
+        private void HienThiChiTietKhachHang(KhachHangDTO? khachHang)
         {
-            txtMaKH.Text = khachHang.MaKH.ToString();
-            txtHoTen.Text = khachHang.HoTen;
-            txtSDT.Text = khachHang.SoDienThoai;
-            txtEmail.Text = khachHang.Email;
-            txtDiemTichLuy.Text = khachHang.DiemTichLuy.ToString();
+            txtMaKH.Text = khachHang?.MaKH.ToString() ?? "";
+            txtHoTen.Text = khachHang?.HoTen ?? "";
+            txtSDT.Text = khachHang?.SoDienThoai ?? "";
+            txtEmail.Text = khachHang?.Email ?? "";
+            txtDiemTichLuy.Text = khachHang?.DiemTichLuy.ToString() ?? "";
 
-            bool coTaiKhoan = !string.IsNullOrWhiteSpace(khachHang.TenDangNhap);
-            lblTrangThaiTK.Text = !coTaiKhoan
-                ? "Khách hàng chưa có tài khoản"
+            bool coTaiKhoan = khachHang is { MaKH: > 0 } && !string.IsNullOrWhiteSpace(khachHang.TenDangNhap);
+            lblTrangThaiTK.Text = khachHang == null ? "Chưa chọn khách hàng"
+                : !coTaiKhoan ? "Khách hàng chưa có tài khoản"
                 : khachHang.TrangThaiTaiKhoan ? "Tài khoản đang hoạt động" : "Tài khoản đang bị khóa";
-            button1.Text = khachHang.TrangThaiTaiKhoan ? "Khóa Tài Khoản" : "Mở Khóa Tài Khoản";
+            button1.Text = coTaiKhoan && khachHang?.TrangThaiTaiKhoan == false ? "Mở Khóa Tài Khoản" : "Khóa Tài Khoản";
             button1.Enabled = coTaiKhoan;
         }
 
@@ -338,10 +348,10 @@ namespace QuanLyRapChieuPhim.GUI
         {
             foreach (DataGridViewRow row in dgvKhachHang.Rows)
             {
-                if (Convert.ToInt32(row.Cells[nameof(MaKH)].Value) == maKH)
+                if (row.DataBoundItem is KhachHangDTO khach && khach.MaKH == maKH)
                 {
-                    row.Selected = true;
                     dgvKhachHang.CurrentCell = row.Cells[0];
+                    row.Selected = true;
                     return;
                 }
             }
