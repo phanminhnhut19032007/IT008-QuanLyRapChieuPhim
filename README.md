@@ -32,7 +32,7 @@ Việc vận hành rạp chiếu phim đòi hỏi lịch chiếu, tình trạng 
 
 | MSSV | Họ và tên | Phạm vi công việc |
 |---|---|---|
-| 25521354 | Phan Minh Nhựt (nhóm trưởng) | Kiến trúc phân lớp, thiết kế CSDL, truy cập dữ liệu, giao dịch đặt vé, đăng ký, đăng nhập và đổi mật khẩu. |
+| 25521354 | Phan Minh Nhựt | Kiến trúc phân lớp, thiết kế CSDL, truy cập dữ liệu, giao dịch đặt vé, đăng ký, đăng nhập và đổi mật khẩu. |
 | 25521022 | Lê Đại Lợi | Quản lý phim, phòng chiếu và lịch chiếu phía quản trị và trang chủ khách hàng. |
 | 25520761 | Hoàng Bảo Kha | Đặt vé và vé điện tử, quản lý ghế, sơ đồ ghế cho cả quản trị viên và khách hàng, quản lý và lựa chọn bắp nước. |
 | 25521292 | Nguyễn Trọng Nhân | Quản lý khách hàng, hồ sơ cá nhân, lịch sử đặt vé, thống kê doanh thu và báo cáo Word của nhóm. |
