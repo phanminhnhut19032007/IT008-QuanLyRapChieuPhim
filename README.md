@@ -106,7 +106,7 @@ GUI nhận thao tác và hiển thị kết quả. BUS kiểm tra quy tắc nghi
 QuanLyRapChieuPhim.slnx          Solution của ứng dụng
 Database/
 ├── 01_CreateDatabase.sql       Khởi tạo cơ sở dữ liệu
-└── 02_DemoData.sql             Dữ liệu phục vụ trình diễn
+└── 02_DemoData.sql             Dữ liệu phục vụ thực hiện
 src/
 ├── App/
 │   ├── Program.cs              Điểm khởi chạy
@@ -208,7 +208,7 @@ dotnet run --project src/App/QuanLyRapChieuPhim.GUI.csproj -c Release --no-build
 
 Dùng [tài khoản demo](#tài-khoản-demo) hoặc đăng ký tài khoản khách hàng. Sau khi chạy script 02, vào **Đặt vé → Ngày mai**, chọn suất, ghế và món tùy chọn. Kiểm tra tổng tiền trước khi xác nhận. Mở **Lịch sử đặt vé** để xem lại đơn và lưu vé.
 
-Xác nhận đơn sẽ ghi dữ liệu vào CSDL đang kết nối, làm thay đổi tình trạng ghế, điểm và doanh thu. Hãy dùng CSDL thử nghiệm để trình diễn.
+Xác nhận đơn sẽ ghi dữ liệu vào CSDL đang kết nối, làm thay đổi tình trạng ghế, điểm và doanh thu. Hãy dùng CSDL thử nghiệm để thực hiện.
 
 ## Tài khoản demo
 
